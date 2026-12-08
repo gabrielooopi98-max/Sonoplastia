@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ISA · Assistente de Som</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23131518'/%3E%3Crect x='8' y='13' width='3' height='12' fill='%23e4e7eb'/%3E%3Crect x='14.5' y='7' width='3' height='18' fill='%23e4e7eb'/%3E%3Crect x='21' y='16' width='3' height='9' fill='%233ecf6e'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== Barra de navegação ===== -->
+  <nav class="rail" aria-label="Navegação">
+    <div class="rail-brand" title="ISA · Assistente de Som">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="12" width="4" height="14" fill="#e4e7eb"/><rect x="14" y="6" width="4" height="20" fill="#e4e7eb"/><rect x="21" y="16" width="4" height="10" fill="#3ecf6e"/></svg>
+      <span>ISA</span>
+    </div>
+    <button class="rail-item active" data-view="monitor">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V9M12 20V4M18 20v-7"/><path d="M4 9h4M10 13h4M16 16h4"/></svg>
+      <span>Monitor</span>
+    </button>
+    <button class="rail-item" data-view="mixer">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M17 4v16"/><rect x="4.5" y="12" width="5" height="3" rx="0.5"/><rect x="14.5" y="7" width="5" height="3" rx="0.5"/></svg>
+      <span>Mesa</span>
+    </button>
+    <button class="rail-item" data-view="history">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+      <span>Histórico</span>
+    </button>
+    <button class="rail-item" data-view="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      <span>Ajustes</span>
+    </button>
+    <button class="rail-item" data-view="guide">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h9a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M8 20a3 3 0 0 1 0-6h9"/></svg>
+      <span>Guia</span>
+    </button>
+  </nav>
+
+  <!-- ===== Barra superior ===== -->
+  <header class="topbar">
+    <div class="tb-status">
+      <span id="status-dot" class="led off"></span>
+      <div class="tb-text">
+        <div id="status-title" class="tb-title">Em espera</div>
+        <div id="status-detail" class="tb-detail">Permita o acesso ao áudio para listar as entradas.</div>
+      </div>
+    </div>
+
+    <div id="source-meta" class="tb-meta" hidden>
+      <div class="meta"><span>Canais</span><b id="meta-ch">—</b></div>
+      <div class="meta"><span>Taxa</span><b id="meta-sr">—</b></div>
+      <div class="meta"><span>Latência</span><b id="meta-lat">—</b></div>
+    </div>
+
+    <div class="tb-controls">
+      <button id="btn-permission" class="btn">Permitir acesso ao áudio</button>
+      <select id="device-select" class="select" disabled aria-label="Entrada de áudio">
+        <option value="">Permita o acesso primeiro</option>
+      </select>
+      <button id="btn-start" class="btn primary" disabled>Iniciar análise</button>
+      <button id="btn-stop" class="btn danger" hidden>Parar análise</button>
+    </div>
+
+    <div class="tb-right">
+      <button id="btn-panic" class="btn panic" hidden title="Desliga o copiloto e interrompe qualquer ajuste (tecla Esc)">Parar copiloto</button>
+      <div id="copilot-chip" class="mode-chip idle" title="Nada é enviado para a mesa.">Somente análise</div>
+      <div id="alert-counter" class="alert-counter" hidden></div>
+      <div id="clock" class="clock">--:--</div>
+    </div>
+  </header>
+
+  <!-- ===== Conteúdo ===== -->
+  <main class="content">
+
+    <section id="view-monitor" class="view monitor-view">
+      <div id="empty-state" class="empty-state">
+        <div class="empty-head"><span class="led off"></span><h2>Sem fonte de áudio</h2></div>
+        <p>O ISA analisa apenas áudio real. Enquanto nenhuma entrada estiver ativa, não há medidores, gráficos nem recomendações.</p>
+        <ol class="steps">
+          <li><b>01</b><span>Conecte a mesa ao computador pelo cabo USB.</span></li>
+          <li><b>02</b><span>Clique em <em>Permitir acesso ao áudio</em> e escolha a entrada.</span></li>
+          <li><b>03</b><span>Clique em <em>Iniciar análise</em> e dê nome e tipo a cada canal.</span></li>
+        </ol>
+      </div>
+
+      <div id="monitor-grid" class="monitor-grid" hidden>
+        <section class="panel console">
+          <header class="panel-head">
+            <h2>Canais</h2>
+            <span id="channels-info" class="panel-note"></span>
+          </header>
+          <div id="strips" class="strips"></div>
+        </section>
+        <section class="panel rta">
+          <header class="panel-head">
+            <h2>Espectro</h2>
+            <span id="spectrum-channel" class="scribble-chip"></span>
+            <div id="band-readout" class="band-readout"></div>
+          </header>
+          <div class="spectrum-wrap"><canvas id="spectrum"></canvas></div>
+        </section>
+      </div>
+    </section>
+
+    <section id="view-mixer" class="view" hidden></section>
+    <section id="view-history" class="view" hidden></section>
+    <section id="view-settings" class="view" hidden></section>
+
+    <section id="view-guide" class="view guide" hidden>
+      <div class="view-head"><div><h2>Guia</h2><p class="muted">Como usar e o que o ISA consegue (e não consegue) dizer.</p></div></div>
+
+      <article class="guide-block">
+        <h3>Ligar a Duonn Axios 32</h3>
+        <ol>
+          <li>Conecte o cabo USB da mesa ao computador.</li>
+          <li>No Windows, abra <b>Configurações → Sistema → Som → Entrada</b> e veja se a mesa aparece na lista.</li>
+          <li>Abra o ISA pelo <b>iniciar.bat</b>, clique em <b>Permitir acesso ao áudio</b>, escolha a mesa e clique em <b>Iniciar análise</b>.</li>
+          <li>Dê um nome e um tipo a cada canal nas faixas (ex.: "Pastor" → <b>Voz</b>, "Bumbo" → <b>Bumbo</b>). O tipo define quais análises são feitas.</li>
+        </ol>
+        <p class="callout">Ainda não confirmamos no seu computador qual driver a Axios usa no Windows, quantos canais ela entrega pela USB e se o sinal da USB sai antes ou depois do EQ e do fader. Anote o que aparecer na primeira vez.</p>
+      </article>
+
+      <article class="guide-block">
+        <h3>Por que aparecem só 2 canais?</h3>
+        <p>O navegador costuma entregar apenas os 2 primeiros canais de uma interface multicanal. Nesse caso, eles correspondem às entradas <b>USB 1 e 2</b>.</p>
+        <p>Dica: no roteamento USB da mesa, mande para essas duas saídas os sinais que você mais quer acompanhar, por exemplo a voz principal e o retorno do pregador.</p>
+        <p>A captura dos 32 canais ao mesmo tempo é tarefa do aplicativo desktop (Etapa 4 do projeto), que acessa o driver diretamente.</p>
+      </article>
+
+      <article class="guide-block">
+        <h3>Instrumentos e bateria</h3>
+        <p>Pela USB, a mesa envia <b>só o áudio</b> de cada canal: "canal 1, canal 2, canal 3…". Ela não diz ao ISA o que está ligado em cada um. Por isso, na primeira vez, você informa o tipo de cada canal (fica salvo neste computador):</p>
+        <ul>
+          <li>Escolha o tipo no seletor da faixa: <b>Voz</b>, <b>Violão</b>, <b>Guitarra</b>, <b>Baixo</b>, <b>Teclado</b>, <b>Bumbo</b>, <b>Caixa</b>, <b>Chimbal</b>, <b>Playback</b> ou <b>Retorno</b>.</li>
+          <li>Ou só digite o nome: "Bumbo", "Kick", "Violão Pedro", "Baixo", "Teclado"… o tipo é escolhido sozinho.</li>
+        </ul>
+        <p>Cada tipo tem uma análise própria. O espectro mostra as regiões que importam para aquele instrumento, por exemplo no bumbo: <b>peso</b> (45–100 Hz), <b>papelão</b> (250–500 Hz) e <b>ataque</b> (2–5 kHz).</p>
+        <p>Microfonia é verificada em <b>voz</b>, <b>violão</b> e <b>retorno</b>. Em guitarra, teclado e bateria ela fica desligada: notas longas e sustentadas confundiriam o detector.</p>
+        <p class="callout">Na bateria, cada microfone também capta as peças vizinhas (o microfone da caixa ouve o bumbo e o chimbal). O ISA aponta isso quando o vazamento é grande, sugerindo o filtro passa-altas certo para cada peça.</p>
+      </article>
+
+      <article class="guide-block">
+        <h3>Copiloto da mesa</h3>
+        <p>O copiloto deixa o ISA ajustar a mesa pela rede. Ele é <b>opcional</b> e começa sempre <b>desligado</b>.</p>
+        <ol>
+          <li>Na tela <b>Mesa</b>, digite o IP da Axios e clique em <b>Conectar</b>. O ISA lê o modelo, os nomes e os valores dos 32 canais, e confere se os valores fazem sentido.</li>
+          <li>Ligue cada canal USB ao canal da mesa correspondente. <b>Usar nomes da mesa</b> copia os nomes da mesa para as faixas.</li>
+          <li>Faça a <b>verificação</b> em dois canais sem nada conectado: o ISA mexe no fader e no ganho, você confirma no AX Control se mudou no canal certo, e o valor original volta.</li>
+          <li>Escolha o modo: <b>Assistido</b> (botão Aplicar em cada recomendação de nível) ou <b>Automático</b> (age sozinho só em clipping persistente e microfonia crescendo).</li>
+        </ol>
+        <p>Ele <b>só reduz</b>, no máximo 3 dB por vez e 6 dB por canal, em rampa suave, e confere cada mudança relendo a mesa. Se você mexer num canal, o automático fica 30 segundos longe dele. Toda ação pode ser desfeita, desde que ninguém tenha mexido depois.</p>
+        <p class="callout">O protocolo da Axios não é oficial: foi descoberto por outra pessoa numa Axios 24 e <b>ainda não foi testado numa Axios 32</b>. Por isso a verificação é obrigatória. Use o automático pela primeira vez num ensaio, nunca direto num culto. A tecla <b>Esc</b> ou o botão <b>Parar copiloto</b> desligam tudo na hora.</p>
+      </article>
+
+      <article class="guide-block">
+        <h3>O que os alertas significam</h3>
+        <dl class="glossary">
+          <dt><span class="sev-chip sev-critico">Crítico</span> Clipping</dt>
+          <dd>O sinal bateu no limite digital e foi "achatado". Isso é distorção audível e acontece na entrada: a solução quase sempre é reduzir o <b>ganho</b>.</dd>
+          <dt><span class="sev-chip sev-critico">Crítico</span> / <span class="sev-chip sev-atencao">Atenção</span> Possível microfonia</dt>
+          <dd>Um tom estreito, parado e sem harmônicos apareceu num canal de voz, violão ou retorno. Se ele está crescendo, aja rápido: abaixe o envio para o retorno ou corte aquela frequência.</dd>
+          <dt><span class="sev-chip sev-atencao">Atenção</span> Picos perto do limite</dt>
+          <dd>Ainda não distorceu, mas sobra pouca margem. Uma música mais forte (ou uma batida mais forte na bateria) pode clipar.</dd>
+          <dt><span class="sev-chip sev-sugestao">Sugestão</span> Timbre</dt>
+          <dd>Compara as regiões do espectro que importam para cada instrumento (ex.: na voz, grave, médio-grave, médio-agudo e agudo; no bumbo, papelão × peso). São referências iniciais (heurísticas): confirme sempre no ouvido.</dd>
+          <dt><span class="sev-chip sev-sugestao">Sugestão</span> Sinal fraco</dt>
+          <dd>O canal tem sinal, mas muito baixo na entrada. Compensar só no fader aumenta o ruído.</dd>
+        </dl>
+      </article>
+
+      <article class="guide-block">
+        <h3>Limites desta versão</h3>
+        <ul>
+          <li><b>dBFS não é volume na igreja.</b> O ISA mede o nível digital do sinal. Para medir o volume na sala seria preciso um microfone de medição calibrado.</li>
+          <li><b>Vazamento:</b> o microfone de voz também capta bateria e retorno, e isso aparece no espectro.</li>
+          <li><b>Pré ou pós-fader:</b> com captura pré-fader, o ISA não sabe como está o equilíbrio da mixagem. Configure em <b>Ajustes</b>.</li>
+          <li><b>Copiloto limitado:</b> controla só ganho e fader. EQ e envios para retorno ainda não estão mapeados no protocolo da Axios.</li>
+          <li><b>Sem chat com IA ainda:</b> as explicações vêm de regras fixas, listadas em <b>Ajustes → Critérios</b>. A IA entra na Etapa 6.</li>
+          <li>O ISA <b>não substitui o seu ouvido</b>. Ele aponta onde prestar atenção.</li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <!-- ===== Assistente ===== -->
+  <aside class="assistant" aria-label="Assistente">
+    <header class="as-head">
+      <div class="as-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3 12h2l2-6 3 12 3-9 2 5 2-2h4"/></svg>
+      </div>
+      <div class="as-title">
+        <h2>Assistente de som</h2>
+        <span id="as-sub">Em espera</span>
+      </div>
+    </header>
+    <div id="assistant-body" class="as-body"></div>
+    <footer class="as-foot">Cada recomendação mostra a medição que a gerou. Critérios completos em <a href="#" data-goto="settings">Ajustes</a>.</footer>
+  </aside>
+
+</div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Registros e verificação do copiloto: ficam só no computador onde o ISA roda.
+web/data/
+node_modules/
+.claude/
+*.log

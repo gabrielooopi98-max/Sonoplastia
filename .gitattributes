@@ -1,0 +1,8 @@
+# Arquivos .bat precisam de final de linha do Windows (CRLF): não converter.
+*.bat -text
+# O resto é texto com final de linha normalizado.
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+*.json text eol=lf
