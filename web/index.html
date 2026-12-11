@@ -21,6 +21,11 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V9M12 20V4M18 20v-7"/><path d="M4 9h4M10 13h4M16 16h4"/></svg>
       <span>Monitor</span>
     </button>
+    <button class="rail-item" data-view="mesa">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16"/><path d="M4 14h4M10 8h4M16 16h4"/></svg>
+      <span>Mesa</span>
+      <i id="mesa-dot" class="rail-dot off" aria-hidden="true"></i>
+    </button>
     <button class="rail-item" data-view="diagnose">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/><path d="M7.5 10.5h1.5l1-2 1.5 4 1-2h1"/></svg>
       <span>Diagnóstico</span>
@@ -105,6 +110,7 @@
       </div>
     </section>
 
+    <section id="view-mesa" class="view" hidden></section>
     <section id="view-diagnose" class="view" hidden></section>
     <section id="view-history" class="view" hidden></section>
     <section id="view-settings" class="view" hidden></section>
@@ -121,6 +127,21 @@
           <li>Dê um nome e um tipo a cada canal nas faixas (ex.: "Pastor" → <b>Voz</b>, "Bumbo" → <b>Bumbo</b>). O tipo define quais análises são feitas.</li>
         </ol>
         <p class="callout">Ainda não confirmamos no seu computador qual driver a Axios usa no Windows, quantos canais ela entrega pela USB e se o sinal da USB sai antes ou depois do EQ e do fader. Anote o que aparecer na primeira vez.</p>
+      </article>
+
+      <article class="guide-block">
+        <h3>Conectar o ISA à mesa pela rede (junto com o AX Control)</h3>
+        <p>Além do áudio pela USB, o ISA pode <b>ler</b> os ajustes da Axios 32 pela rede: nomes, mute, ganho, fader, HPF, EQ, compressor e gate dos 32 canais. Ele entra como mais um aparelho conectado à mesa, ao lado do AX Control, e <b>nunca envia mudança</b>.</p>
+        <ol>
+          <li>A mesa e o computador precisam estar na mesma rede (o mesmo roteador ou cabo que o AX Control usa).</li>
+          <li>Veja o IP da mesa na tela de rede da própria mesa (só olhe, não altere nada) ou na lista de aparelhos conectados do roteador. Exemplo: <b>192.168.0.50</b>.</li>
+          <li>No ISA, abra <b>Mesa</b>, digite o IP e clique em <b>Conectar</b>. Na primeira vez o navegador pergunta se o site pode acessar dispositivos da rede local: clique em <b>Permitir</b>.</li>
+          <li>Uma vez só, de preferência fora do culto: em <b>Conferir a leitura</b>, compare com o AX Control e marque o que confere. Só o que confere passa a mudar as recomendações.</li>
+          <li>Em <b>Canais analisados pelo áudio</b>, diga qual canal da mesa chega em cada entrada USB. As anotações desse canal passam a mostrar o ganho, o HPF e o EQ dele.</li>
+        </ol>
+        <p>Com <b>Conectar sozinho</b> marcado, nos próximos cultos basta ligar o computador, abrir o AX Control e abrir o ISA. Pode deixar o ISA atrás do AX Control: a leitura continua com a janela escondida.</p>
+        <p>Se o AX Control ficar lento ou cair com o ISA conectado, clique em <b>Desconectar</b> na tela Mesa e copie o <b>Diagnóstico da conexão</b> para investigar.</p>
+        <p class="callout">O navegador bloqueia conexão sem segurança com endereços que não são da rede local, como <b>172.14.x.x</b> (o Wi-Fi da própria mesa). Prefira a mesa ligada ao roteador pelo cabo de rede. Se precisar usar esse Wi-Fi: clique no ícone ao lado do endereço do site → <b>Configurações do site</b> → <b>Conteúdo não seguro</b> → <b>Permitir</b> e recarregue a página. Isso só vale para este site.</p>
       </article>
 
       <article class="guide-block">
@@ -177,7 +198,8 @@
           <li><b>dBFS não é volume na igreja.</b> O ISA mede o nível digital do sinal. Para medir o volume na sala seria preciso um microfone de medição calibrado.</li>
           <li><b>Vazamento:</b> o microfone de voz também capta bateria e retorno, e isso aparece no espectro.</li>
           <li><b>Pré ou pós-fader:</b> com captura pré-fader, o ISA não sabe como está o equilíbrio da mixagem. Configure em <b>Ajustes</b>.</li>
-          <li><b>Só recomenda:</b> o ISA nunca mexe na mesa. Quem decide e aplica cada ajuste é o operador.</li>
+          <li><b>Só recomenda:</b> o ISA nunca mexe na mesa. A conexão pela rede só lê; quem decide e aplica cada ajuste é o operador.</li>
+          <li><b>Medidores da mesa pela rede:</b> ainda não. Os níveis e o espectro vêm só do áudio da USB.</li>
           <li><b>Sem chat com IA ainda:</b> as explicações vêm de regras fixas, listadas em <b>Ajustes → Critérios</b>. A IA entra na Etapa 6.</li>
           <li>O ISA <b>não substitui o seu ouvido</b>. Ele aponta onde prestar atenção.</li>
         </ul>

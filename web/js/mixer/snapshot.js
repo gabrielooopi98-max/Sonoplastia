@@ -1,18 +1,20 @@
 // Retrato da mesa (snapshot): o que o ISA sabe sobre a mixagem, valor a valor,
 // com DE ONDE veio cada valor e QUÃO certo ele é.
 //
-// Hoje só o operador alimenta o retrato (nomes e tipos dos canais, "Minha
-// mesa" e o ponto de captura, digitados no ISA). Este módulo não tem rede: ele
-// não conecta na mesa e não envia nada. Quando a Fase 0 mostrar como a
-// Axios 32 transmite os parâmetros, uma fonte SÓ DE LEITURA (ver sources.js)
-// vai alimentar este mesmo retrato, e o resto do ISA não precisa mudar.
+// O ISA usa dois retratos com esta mesma classe (main.js):
+//   app.mixer  o que o OPERADOR digitou: nomes e tipos dos canais de áudio
+//              (USB), "Minha mesa" e o ponto de captura;
+//   app.mesa   o que foi LIDO da Axios 32 pela rede (canais 1 a 32 da mesa),
+//              por uma fonte só de leitura (mixer/axios32/source.js).
+// Este módulo não tem rede: ele não conecta na mesa e não envia nada.
 //
 // Cada valor guarda:
 //   value     o valor (número, texto ou verdadeiro/falso)
 //   source    'operador' (digitado no ISA) ou 'mesa' (lido da mesa)
-//   certainty 'confirmado' : lido da mesa por um formato CONFIRMADO na Fase 0
+//   certainty 'confirmado' : lido da mesa num formato que o operador conferiu
+//                            com o AX Control (Mesa → Conferir a leitura)
 //             'informado'  : digitado pelo operador
-//             'hipotese'   : lido da mesa por um formato ainda não confirmado
+//             'hipotese'   : lido da mesa num formato ainda não conferido
 //   at        quando chegou (ms desde 1970)
 //
 // Se duas fontes dão valores para o mesmo parâmetro, vale o mais certo
@@ -31,15 +33,20 @@ const CHANNEL_PARAMS = [
   ['fader', 'dB'],
   ['gain', 'dB'],
   ['mute', 'liga/desliga'],
+  ['phantom', 'liga/desliga'],
   ['pan', '%'],
   ['hpf.on', 'liga/desliga'],
   ['hpf.freq', 'Hz'],
+  ['eq.on', 'liga/desliga'],
   [/^eq\.\d{1,2}\.gain$/, 'dB'],
   [/^eq\.\d{1,2}\.freq$/, 'Hz'],
   [/^eq\.\d{1,2}\.q$/, 'Q'],
   [/^eq\.\d{1,2}\.on$/, 'liga/desliga'],
+  [/^eq\.\d{1,2}\.type$/, 'texto'],
+  ['comp.on', 'liga/desliga'],
   ['comp.threshold', 'dB'],
   ['comp.ratio', ':1'],
+  ['gate.on', 'liga/desliga'],
   ['gate.threshold', 'dB'],
   [/^send\.(aux|fx)\d{1,2}$/, 'dB'],
 ];
@@ -66,7 +73,7 @@ function checkOrigin(o) {
   if (!o || typeof o.id !== 'string' || !o.id) throw new Error('Fonte sem identificação (id).');
   if (!KINDS.includes(o.kind)) throw new Error(`Fonte "${o.id}": tipo deve ser ${KINDS.join(' ou ')}.`);
   if (!(o.certainty in RANK)) throw new Error(`Fonte "${o.id}": certeza deve ser confirmado, informado ou hipotese.`);
-  // "confirmado" é reservado para leitura da mesa com formato confirmado na Fase 0.
+  // "confirmado" é reservado para leitura da mesa num formato já conferido.
   if (o.kind === 'operador' && o.certainty !== CERTAINTY.INFORMED) throw new Error(`Fonte "${o.id}": o que o operador digita é sempre "informado".`);
   if (o.kind === 'mesa' && o.certainty === CERTAINTY.INFORMED) throw new Error(`Fonte "${o.id}": leitura da mesa é "confirmado" ou "hipotese".`);
 }

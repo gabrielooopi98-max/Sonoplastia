@@ -11,9 +11,9 @@
 //   read()     devolve a lista de valores atuais [{scope, param, value}]
 //   watch(cb)  (opcional) chama cb(lista) quando algo muda; devolve a função que para
 //
-// Hoje só existe a fonte do operador. A fonte de rede da Axios 32 só será
-// escrita depois que a Fase 0 confirmar, com gravações reais, como a mesa
-// transmite cada parâmetro (investigacao/axios32-fase0/INTEGRACAO.md).
+// Fontes que existem:
+//   OperatorSource (aqui): o que o operador digitou no ISA;
+//   Axios32Source (mixer/axios32/source.js): o que foi lido da mesa pela rede.
 
 import { CERTAINTY } from './snapshot.js';
 

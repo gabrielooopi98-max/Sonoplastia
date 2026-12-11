@@ -33,12 +33,16 @@ export class AssistantView {
   /**
    * @param {{running:boolean, alerts:object[], configs:object[], states:object[]}} data
    */
-  render({ running, alerts, configs, states, settings }) {
+  render({ running, alerts, configs, states, settings, mesa }) {
     this.settings = settings;
+    // Linha da conexão com a mesa (só aparece se o operador configurou a mesa).
+    const mesaLine = mesa
+      ? `<a href="#" class="as-mesa" data-goto="mesa"><span class="led ${mesa.led}"></span><span>${escapeHtml(mesa.text)}</span></a>`
+      : '';
     if (!running) {
       setHtml(
         this.summary,
-        `<div class="as-state"><span class="led off"></span>
+        `${mesaLine}<div class="as-state"><span class="led off"></span>
           <p>Em espera. O assistente começa a avaliar o som assim que houver uma entrada de áudio ativa. Sem áudio real, nenhuma recomendação é feita.</p>
         </div>`,
       );
@@ -68,7 +72,7 @@ export class AssistantView {
       state = `<div class="as-state"><span class="led off"></span>
         <p>Entrada conectada, mas nenhum canal tem sinal acima de −60 dBFS. Nada a avaliar.</p></div>`;
     }
-    setHtml(this.summary, counters + state);
+    setHtml(this.summary, mesaLine + counters + state);
 
     const sorted = [...alerts].sort(
       (a, b) => SEVERITY[a.severity].order - SEVERITY[b.severity].order || b.startedAt - a.startedAt,

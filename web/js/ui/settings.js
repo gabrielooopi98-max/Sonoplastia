@@ -55,7 +55,7 @@ export class SettingsView {
         <p class="muted">O passo a passo de cada correção se adapta ao que a sua mesa tem. As fichas da Duonn Axios 32 que encontramos citam DSP, "DEQ", limitadores nos 32 canais e 14 auxiliares, mas não confirmam os recursos abaixo. Abra um canal no AX Control (ou na tela da mesa) e marque o que aparece.</p>
         <div class="mixer-caps">
           ${MIXER_FEATURES.map(([k, label]) => `<label class="cap-row"><span>${label}</span>
-            <select class="select" data-cap="${k}"><option value="naosei">Não sei</option><option value="sim">Tem</option><option value="nao">Não tem</option></select></label>`).join('')}
+            <select class="select" name="mesa-recurso-${k}" data-cap="${k}"><option value="naosei">Não sei</option><option value="sim">Tem</option><option value="nao">Não tem</option></select></label>`).join('')}
         </div>
       </section>
 

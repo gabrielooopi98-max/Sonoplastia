@@ -66,9 +66,9 @@ export class StripsView {
     el.innerHTML = `
       <div class="scribble">
         <div class="scribble-top"><span class="ch-num">${chNum(i)}</span><span class="strip-led" title="Alerta neste canal"></span></div>
-        <input class="ch-name" maxlength="24" spellcheck="false" title="Nome do canal (clique para editar)">
+        <input class="ch-name" name="canal-${i + 1}-nome" maxlength="24" spellcheck="false" title="Nome do canal (clique para editar)">
       </div>
-      <select class="ch-type" title="Tipo do canal: define quais análises são feitas">${typeOptionsHtml()}</select>
+      <select class="ch-type" name="canal-${i + 1}-tipo" title="Tipo do canal: define quais análises são feitas">${typeOptionsHtml()}</select>
       <div class="meter-box"><canvas class="meter"></canvas></div>
       <button class="clip-led" type="button" title="Acende quando houve clipping. Clique para apagar.">CLIP</button>
       <div class="readouts">
@@ -106,6 +106,11 @@ export class StripsView {
 
     this.root.append(el);
     return item;
+  }
+
+  setName(i, name) {
+    const it = this.items[i];
+    if (it) it.name.value = name;
   }
 
   setType(i, type) {

@@ -19,3 +19,12 @@ computador.
 baixe este repositório (*Code → Download ZIP*), instale o
 [Node.js](https://nodejs.org) (16 ou mais novo) e dê dois cliques em
 `web/iniciar.bat`. Detalhes em [web/README.md](web/README.md).
+
+## Ler a mesa pela rede (opcional)
+
+Com o computador na mesma rede da Axios 32, abra **Mesa** no ISA, digite o IP
+da mesa e clique em *Conectar* (na primeira vez, *Permitir* no aviso do
+navegador). O ISA passa a **ler** nomes e ajustes dos 32 canais ao lado do AX
+Control, sem nunca enviar mudança, e conecta sozinho nos próximos cultos.
+Detalhes e limites em
+[investigacao/axios32-fase0/INTEGRACAO.md](investigacao/axios32-fase0/INTEGRACAO.md).

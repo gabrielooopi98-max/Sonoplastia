@@ -56,7 +56,7 @@ export class HistoryView {
       <section class="report">
         <header class="report-head">
           <h3>Resumo</h3>
-          <select class="select" data-act="scope" aria-label="Período do resumo">
+          <select class="select" name="historico-periodo" data-act="scope" aria-label="Período do resumo">
             ${Object.entries(SCOPES).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}
           </select>
           <button class="btn" data-act="copy" title="Copia o resumo em texto, para mandar à equipe">Copiar resumo</button>

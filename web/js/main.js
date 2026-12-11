@@ -26,8 +26,13 @@ import { SEVERITY, fmtClock, escapeHtml } from './ui/dom.js';
 import { typeColor, chNum } from './ui/channel-types.js';
 import { fmtSignedDb } from './dsp/units.js';
 import { load, save } from './storage.js';
-import { MixerSnapshot } from './mixer/snapshot.js';
+import { MixerSnapshot, CERTAINTY } from './mixer/snapshot.js';
 import { OperatorSource, pull } from './mixer/sources.js';
+import { Axios32Connection, PHASE, parseAddress, localNetworkPermission } from './mixer/axios32/connection.js';
+import { Axios32Source, VERIFY_GROUPS } from './mixer/axios32/source.js';
+import { MesaView, LED_BY_PHASE } from './ui/mesa.js';
+import { reviewMixer } from './analysis/mixer-review.js';
+import { withMixerContext } from './analysis/mixer-context.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -43,9 +48,13 @@ const app = {
   lastAnalysisT: null,
   wakeLock: null,
   displayBuf: new Float32Array(CONFIG.fftSize / 2),
-  // Retrato da mesa: hoje só com o que o operador digitou. Nenhuma conexão com a
-  // mesa (ver js/mixer/). __isa.mixer.toJSON() no Console mostra o retrato.
+  // Retratos (js/mixer/snapshot.js). mixer: o que o operador digitou sobre os
+  // canais de áudio do ISA. mesa: o que foi LIDO da Axios 32 pela rede (canais
+  // 1 a 32 da mesa). No Console: __isa.mesa.toJSON().
   mixer: new MixerSnapshot(),
+  mesa: new MixerSnapshot(),
+  mesaConn: new Axios32Connection(), // só leitura: ver js/mixer/axios32/
+  mesaPrefs: { address: '', auto: false, checks: {}, checkedAt: null, ...load('isa.mesa', {}) },
 };
 // Exposto para você inspecionar no DevTools (F12 → Console → digite __isa).
 window.__isa = app;
@@ -60,6 +69,17 @@ const syncMixer = () => {
   }
 };
 syncMixer();
+
+// Leitura da mesa pela rede: o que confere entra como "confirmado", o que ainda
+// não foi conferido como "hipotese" (ver js/mixer/axios32/source.js).
+const mesaSources = [CERTAINTY.CONFIRMED, CERTAINTY.HYPOTHESIS].map((c) => new Axios32Source(app.mesaConn, () => app.mesaPrefs.checks, c));
+const syncMesa = () => {
+  try {
+    for (const src of mesaSources) pull(app.mesa, src);
+  } catch (err) {
+    console.warn('Leitura da mesa não entrou no retrato:', err.message);
+  }
+};
 
 const channelName = (i) => (i === null || i === undefined ? 'Geral' : app.configs[i]?.name ?? `Canal ${i + 1}`);
 
@@ -119,6 +139,118 @@ new SettingsView($('#view-settings'), app.settings, {
   },
 });
 
+// ---------- mesa pela rede (só leitura) ----------
+const mesaView = new MesaView($('#view-mesa'), {
+  conn: app.mesaConn,
+  prefs: app.mesaPrefs,
+  onPrefs: (p) => {
+    save('isa.mesa', p);
+    syncMesa();
+    refreshAlertsUI();
+  },
+  onConnect: (text) => app.mesaConn.connect(text),
+  onDisconnect: () => app.mesaConn.disconnect(),
+  getLinks: () => {
+    const n = Math.max(app.info?.channels ?? 0, app.configs.length);
+    return Array.from({ length: n }, (_, i) => ({
+      index: i,
+      name: app.configs[i]?.name ?? `Canal ${i + 1}`,
+      mesa: Number.isInteger(app.configs[i]?.mesa) ? app.configs[i].mesa : null,
+    }));
+  },
+  onLink: linkChannel,
+  getReview: () => reviewMixer(app.mesa),
+});
+
+/** Liga a entrada de áudio i do ISA ao canal ch da mesa (null = desliga). */
+function linkChannel(i, ch) {
+  ensureConfigs(i + 1);
+  const cfg = app.configs[i];
+  cfg.mesa = ch;
+  // Nome ainda padrão: usa o nome do canal na mesa (e o tipo sai dele, se for reconhecido).
+  const mixerName = ch === null ? '' : app.mesaConn.names[ch];
+  if (mixerName && cfg.name === `Canal ${i + 1}`) {
+    cfg.name = mixerName;
+    if (cfg.type === 'outro') cfg.type = suggestTypeFromName(mixerName) ?? 'outro';
+    strips.setName(i, cfg.name);
+    strips.setType(i, cfg.type);
+  }
+  save('isa.channels', app.configs);
+  syncMixer();
+  renderSpectrumChip();
+  refreshAlertsUI();
+  mesaView.update();
+}
+
+let mesaPhase = app.mesaConn.status.phase;
+let mesaLine = ''; // a linha da mesa como está desenhada no painel do assistente
+app.mesaConn.subscribe((kind) => {
+  syncMesa();
+  if (kind === 'status') {
+    const s = app.mesaConn.status;
+    if (s.phase !== mesaPhase) {
+      if (s.phase === PHASE.READY) {
+        const id = app.mesaConn.identity;
+        history.addEvent(`Mesa conectada pela rede (só leitura): ${id?.label ?? ''}${id?.name ? ` · ${id.name}` : ''}`);
+        if (!app.mesaPrefs.connectedOnce) {
+          // Primeira conexão: da próxima vez o ISA conecta sozinho (dá para desmarcar na tela Mesa).
+          app.mesaPrefs.connectedOnce = true;
+          app.mesaPrefs.auto = true;
+          save('isa.mesa', app.mesaPrefs);
+          mesaView.syncPrefs();
+          toast('Mesa conectada. Na tela Mesa, confira a leitura uma vez com o AX Control.');
+        }
+      } else if (mesaPhase === PHASE.READY) {
+        history.addEvent(`Mesa: ${s.title}. ${s.detail}`.trim());
+      }
+      mesaPhase = s.phase;
+    }
+    updateMesaDot();
+    refreshAlertsUI();
+  } else if ((mesaSummary()?.text ?? '') !== mesaLine) {
+    refreshAlertsUI(); // ex.: o número de sugestões da revisão mudou (sem análise rodando ninguém mais atualiza)
+  }
+  if (kind === 'status' || !$('#view-mesa').hidden) mesaView.update();
+});
+
+function updateMesaDot() {
+  const s = app.mesaConn.status;
+  const dot = $('#mesa-dot');
+  dot.className = `rail-dot ${LED_BY_PHASE[s.phase] ?? 'off'}`;
+  dot.parentElement.title = `Mesa: ${s.title}`;
+}
+
+/** Linha da mesa no painel do assistente (null se a mesa nunca foi configurada). */
+function mesaSummary() {
+  const s = app.mesaConn.status;
+  if (s.phase === PHASE.IDLE && !app.mesaPrefs.address) return null;
+  if (s.phase === PHASE.READY) {
+    const checks = app.mesaPrefs.checks ?? {};
+    const pending = VERIFY_GROUPS.some((g) => (checks[g.id] ?? 'pendente') === 'pendente');
+    const n = reviewMixer(app.mesa).length;
+    return { led: 'live', text: `Mesa conectada${pending ? ' · leitura a conferir' : ''}${n ? ` · ${n} ${n === 1 ? 'sugestão' : 'sugestões'} na revisão` : ''}` };
+  }
+  if (s.phase === PHASE.IDLE) return { led: 'off', text: 'Mesa desconectada (só o áudio da USB)' };
+  return { led: LED_BY_PHASE[s.phase], text: `Mesa: ${s.title}` };
+}
+
+/** Anotação de um canal ligado à mesa ganha os ajustes atuais dele (analysis/mixer-context.js). */
+function mesaContext(finding, meta) {
+  if (!finding) return finding;
+  // `note` sempre explícito: o alerta é atualizado com Object.assign, e uma nota
+  // da mesa de antes (mesa desconectada, valor que deixou de conferir) não pode ficar presa nele.
+  const base = 'note' in finding ? finding : { ...finding, note: null };
+  if (meta.channel === null || !app.mesaConn.ready) return base;
+  const ch = app.configs[meta.channel]?.mesa;
+  if (!Number.isInteger(ch)) return base;
+  try {
+    return withMixerContext(base, app.mesa, ch, meta.ruleId);
+  } catch (err) {
+    console.warn('Contexto da mesa não aplicado:', err.message);
+    return base;
+  }
+}
+
 // ---------- navegação ----------
 for (const btn of document.querySelectorAll('.rail-item')) {
   btn.addEventListener('click', () => showView(btn.dataset.view));
@@ -134,6 +266,7 @@ function showView(name) {
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
   if (document.body.dataset.view !== name) window.scrollTo(0, 0); // celular: cada tela começa do topo
   document.body.dataset.view = name; // no celular, o CSS só mostra o assistente no Monitor
+  if (name === 'mesa') mesaView.update();
 }
 
 // ---------- status e botões ----------
@@ -307,14 +440,14 @@ function runAnalysis(t, dt) {
   const ctx = {
     t,
     settings: app.settings,
-    mixer: app.mixer, // retrato da mesa; nenhuma regra o usa ainda (aguarda a Fase 0)
+    mixer: app.mixer, // o que o operador informou
     channels: app.states.map((state, i) => ({ state, config: app.configs[i] })),
   };
   const nowMs = t * 1000;
   const seen = new Set();
   const check = (key, finding, timing, meta) => {
     seen.add(key);
-    alerts.evaluate(key, finding, nowMs, timing, meta);
+    alerts.evaluate(key, mesaContext(finding, meta), nowMs, timing, meta);
   };
 
   for (const { state, config } of ctx.channels) {
@@ -376,7 +509,9 @@ function renderSpectrumChip() {
 
 function refreshAlertsUI() {
   const active = alerts.active();
-  assistant.render({ running: app.running, alerts: active, configs: app.configs, states: app.states, settings: app.settings });
+  const mesa = mesaSummary();
+  mesaLine = mesa?.text ?? '';
+  assistant.render({ running: app.running, alerts: active, configs: app.configs, states: app.states, settings: app.settings, mesa });
   diagnose.update({ running: app.running, alerts: active, configs: app.configs, channels: app.states.length, settings: app.settings });
 
   const withSignal = app.states.filter((s) => s.hasSignal).length;
@@ -460,7 +595,9 @@ function releaseWakeLock() {
   app.wakeLock = null;
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') applyWakeLock();
+  if (document.visibilityState !== 'visible') return;
+  applyWakeLock();
+  app.mesaConn.retryNow(); // mesa caiu enquanto a janela estava escondida: tenta já, sem esperar
 });
 
 // ---------- ISA aberto em mais de uma aba ----------
@@ -481,6 +618,18 @@ if (tabs) {
 }
 
 // ---------- inicialização ----------
+// Mesa pela rede: conecta sozinho se o operador deixou marcado. Se o navegador
+// ainda precisa perguntar sobre a rede local, espera o clique em Conectar
+// (o aviso não aparece do nada).
+(async function autoConnectMesa() {
+  updateMesaDot();
+  const p = app.mesaPrefs;
+  if (!p.auto || !parseAddress(p.address)) return;
+  const perm = await localNetworkPermission();
+  if (perm?.state === 'prompt') return;
+  app.mesaConn.connect(p.address);
+})();
+
 (async function init() {
   refreshAlertsUI();
   const reason = AudioEngine.unsupportedReason();
