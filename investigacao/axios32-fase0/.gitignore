@@ -1,0 +1,10 @@
+# Capturas de rede da igreja e relatórios gerados a partir delas: NUNCA vão para o GitHub
+# (o repositório é público e as capturas contêm IPs, nomes de canais e, por descuido, até senhas).
+capturas/
+*.etl
+*.pcap
+*.pcapng
+*.cap
+relatorio-automatico*.md
+# pacotes .zip (ferramentas para o netbook ou gravações): nunca no repositório
+*.zip

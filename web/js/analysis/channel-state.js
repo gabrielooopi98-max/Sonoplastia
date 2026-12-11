@@ -9,6 +9,8 @@ import { CONFIG } from '../config.js';
 import { linToDb, powToDb } from '../dsp/units.js';
 import { bandLevels } from '../dsp/bands.js';
 import { findNarrowPeaks, FeedbackTracker } from '../dsp/feedback.js';
+import { fractionalOctave } from '../dsp/octave.js';
+import { humAnalysis, isHumFrame } from '../dsp/hum.js';
 
 export function createChannelState(index) {
   return {
@@ -27,9 +29,14 @@ export function createChannelState(index) {
     levelLog: [], // [t, picoDb, segundosComSinal]
     profileId: null, // perfil (tipo de fonte) usado nas médias abaixo
     bandPow: null, // nível médio por região do espectro (timbre)
+    octPow: null, // espectro médio em 1/6 de oitava (onde está o excesso)
+    humLog: [], // [t, 1|0] análise com assinatura de zumbido de 60 Hz
+    humLast: null, // última medição de zumbido (proeminência por múltiplo)
     signalSec: 0,
     feedback: new FeedbackTracker(CONFIG.feedback),
     feedbackSuspects: [],
+    lastFeedback: null, // {freq, t} da última suspeita de microfonia
+    lastT: null, // tempo da última análise espectral
   };
 }
 
@@ -100,9 +107,27 @@ export function analyzeChannel(st, profile, getSpectrum, binHz, t, dt) {
   if (st.profileId !== profile.id) {
     st.profileId = profile.id;
     st.bandPow = null;
+    st.octPow = null;
+    st.humLog = [];
+    st.humLast = null;
     st.signalSec = 0;
     st.feedback.reset();
     st.feedbackSuspects = [];
+    st.lastFeedback = null;
+  }
+  st.lastT = t;
+
+  // Zumbido: analisado também com o canal "quieto" (abaixo do limiar de
+  // sinal), porque é nas pausas que ele mais aparece. Silêncio digital
+  // total (−∞) não entra na conta.
+  let db = null;
+  if (profile.hum) {
+    if (st.rmsDb > CONFIG.hum.minRmsDb) {
+      db = getSpectrum(st.index);
+      st.humLast = humAnalysis(db, binHz, CONFIG.hum);
+      st.humLog.push([t, isHumFrame(st.humLast, CONFIG.hum) ? 1 : 0]);
+    }
+    pruneBefore(st.humLog, t - CONFIG.hum.windowSec);
   }
 
   if (!st.hasSignal) {
@@ -113,14 +138,17 @@ export function analyzeChannel(st, profile, getSpectrum, binHz, t, dt) {
   }
   if (!profile.ranges && !profile.feedback) return; // nada espectral a avaliar
 
-  const db = getSpectrum(st.index);
+  db ??= getSpectrum(st.index);
 
   if (profile.ranges) {
     const p = bandLevels(db, binHz, profile.ranges);
+    const o = fractionalOctave(db, binHz);
     if (!st.bandPow) {
       st.bandPow = { ...p };
+      st.octPow = o;
     } else {
       for (const k of Object.keys(p)) st.bandPow[k] = ema(st.bandPow[k], p[k], dt, CONFIG.bands.tauSec);
+      for (let i = 0; i < o.length; i++) st.octPow[i] = ema(st.octPow[i], o[i], dt, CONFIG.bands.tauSec);
     }
     st.signalSec += dt;
   }
@@ -128,6 +156,10 @@ export function analyzeChannel(st, profile, getSpectrum, binHz, t, dt) {
   if (profile.feedback) {
     const peaks = findNarrowPeaks(db, binHz, CONFIG.feedback);
     st.feedbackSuspects = st.feedback.update(peaks, t);
+    if (st.feedbackSuspects.length) {
+      const s = st.feedbackSuspects.reduce((a, b) => (b.levelDb > a.levelDb ? b : a));
+      st.lastFeedback = { freq: s.freq, t };
+    }
   } else {
     st.feedbackSuspects = [];
   }

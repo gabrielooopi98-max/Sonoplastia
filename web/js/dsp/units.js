@@ -26,6 +26,15 @@ export function fmtSignedDb(x, digits = 1) {
   return `${x > 0 ? '+' : ''}${fmtDb(x, digits)}`;
 }
 
+/** Frequência arredondada como se ajusta num EQ: "185 Hz", "2,8 kHz", "11 kHz". */
+export function fmtEqHz(f) {
+  if (!Number.isFinite(f)) return '—';
+  if (f < 100) return `${Math.round(f)} Hz`;
+  if (f < 1000) return `${Math.round(f / 5) * 5} Hz`;
+  if (f < 10000) return `${fmtNum(f / 1000, 1)} kHz`;
+  return `${Math.round(f / 1000)} kHz`;
+}
+
 export function fmtHz(f) {
   if (!Number.isFinite(f)) return '—';
   if (f >= 1000) return `${fmtNum(f / 1000, f >= 10000 ? 1 : 2)} kHz`;

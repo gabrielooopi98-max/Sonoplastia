@@ -5,6 +5,14 @@ import { CONFIG } from '../config.js';
 import { fmtDb, fmtHz } from '../dsp/units.js';
 import { PROFILES } from '../analysis/profiles.js';
 import { describeToneRule } from '../analysis/rules.js';
+import { mixerCaps } from '../analysis/explain.js';
+
+// Recursos da mesa que mudam o passo a passo das correções.
+const MIXER_FEATURES = [
+  ['hpf', 'Filtro passa-altas (HPF / low cut) em cada canal'],
+  ['peq', 'EQ paramétrico nos canais (ajuste de frequência, ganho e Q)'],
+  ['geq', 'EQ gráfico nas saídas (PA e retornos)'],
+];
 
 export class SettingsView {
   constructor(root, settings, { onChange, onResetChannels }) {
@@ -21,6 +29,8 @@ export class SettingsView {
       ['Pouca margem', `${c.headroom.minCount}+ momentos com pico acima de ${fmtDb(c.headroom.peakDb, 0)}FS em ${c.headroom.windowSec} s.`, 'Medição'],
       ['Sinal fraco', `Sinal presente em ${c.lowLevel.minPresenceRatio * 100}%+ de ${c.lowLevel.windowSec} s, mas pico máximo abaixo de ${fmtDb(c.lowLevel.maxPeakDb, 0)}FS.`, 'Medição'],
       [`Possível microfonia (${feedbackTypes})`, `Pico estreito ${c.feedback.minProminenceDb}+ dB acima da vizinhança (1/3 de oitava), entre ${fmtHz(c.feedback.fMin)} e ${fmtHz(c.feedback.fMax)}, parado por ${c.feedback.minDurationSec}+ s, sem harmônicos e sem diminuir. Crítico se cresceu ${c.feedback.growthDb}+ dB.`, 'Medição + heurística'],
+      ['Zumbido elétrico (voz, violão, guitarra, retorno)', `Picos ${c.hum.minProminenceDb}+ dB acima da vizinhança em pelo menos 2 dos múltiplos de ${c.hum.mainsHz} Hz (60, 120, 180, 240 Hz), sendo um deles ímpar (60 ou 180 Hz), em ${c.hum.minRatio * 100}%+ das análises de ${c.hum.windowSec} s. Analisado também nas pausas (RMS acima de ${fmtDb(c.hum.minRmsDb, 0)}FS).`, 'Medição + heurística'],
+      ['Onde está o excesso (correções de EQ)', 'Espectro médio (3 s) em 1/6 de oitava. Frequência = ponto mais forte da região; Q = frequência ÷ largura a −3 dB. Corte = quanto passou do limiar + 2 dB, entre 2 e 6 dB. Reforço entre 2 e 4 dB.', 'Medição + heurística'],
       ['Playback × vozes', `Só com captura pós-fader: RMS médio (3 s) do playback ${c.balance.playbackOverVocalDb}+ dB acima da voz mais alta.`, 'Medição'],
     ];
     const toneRows = Object.values(PROFILES)
@@ -41,6 +51,15 @@ export class SettingsView {
       </section>
 
       <section class="settings-block">
+        <h3>Minha mesa</h3>
+        <p class="muted">O passo a passo de cada correção se adapta ao que a sua mesa tem. As fichas da Duonn Axios 32 que encontramos citam DSP, "DEQ", limitadores nos 32 canais e 14 auxiliares, mas não confirmam os recursos abaixo. Abra um canal no AX Control (ou na tela da mesa) e marque o que aparece.</p>
+        <div class="mixer-caps">
+          ${MIXER_FEATURES.map(([k, label]) => `<label class="cap-row"><span>${label}</span>
+            <select class="select" data-cap="${k}"><option value="naosei">Não sei</option><option value="sim">Tem</option><option value="nao">Não tem</option></select></label>`).join('')}
+        </div>
+      </section>
+
+      <section class="settings-block">
         <h3>Durante o culto</h3>
         <label class="check"><input type="checkbox" id="opt-wakelock"><span>Manter a tela do computador ligada enquanto a análise estiver ativa</span></label>
       </section>
@@ -57,7 +76,7 @@ export class SettingsView {
         <div class="table-wrap">
           <table class="criteria-table">
             <thead><tr><th>Análise</th><th>Critério</th><th>Base</th></tr></thead>
-            <tbody>${criteria.map(([a, b2, k]) => `<tr><td>${a}</td><td>${b2}</td><td><span class="kind ${k === 'Medição' ? 'measured' : 'heuristic'}">${k}</span></td></tr>`).join('')}</tbody>
+            <tbody>${criteria.map(([a, b2, k]) => `<tr><td data-label="Análise">${a}</td><td data-label="Critério">${b2}</td><td data-label="Base"><span class="kind ${k === 'Medição' ? 'measured' : 'heuristic'}">${k}</span></td></tr>`).join('')}</tbody>
           </table>
         </div>
       </section>
@@ -68,7 +87,7 @@ export class SettingsView {
         <div class="table-wrap">
           <table class="criteria-table">
             <thead><tr><th>Fonte</th><th>Problema</th><th>Critério</th></tr></thead>
-            <tbody>${toneRows.map(([p, l, d]) => `<tr${p ? ' class="group-start"' : ''}><td>${p}</td><td>${l}</td><td>${d}</td></tr>`).join('')}</tbody>
+            <tbody>${toneRows.map(([p, l, d]) => `<tr${p ? ' class="group-start"' : ''}><td data-label="Fonte">${p}</td><td data-label="Problema">${l}</td><td data-label="Critério">${d}</td></tr>`).join('')}</tbody>
           </table>
         </div>
       </section>`;
@@ -77,6 +96,15 @@ export class SettingsView {
       r.checked = r.value === settings.tapPoint;
       r.addEventListener('change', () => {
         settings.tapPoint = r.value;
+        settings.tapPointChosen = true; // distingue escolha do operador do padrão "pré"
+        onChange(settings);
+      });
+    }
+    const caps = mixerCaps(settings);
+    for (const sel of this.root.querySelectorAll('[data-cap]')) {
+      sel.value = caps[sel.dataset.cap];
+      sel.addEventListener('change', () => {
+        settings.mixer = { ...mixerCaps(settings), [sel.dataset.cap]: sel.value };
         onChange(settings);
       });
     }

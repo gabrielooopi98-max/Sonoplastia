@@ -245,3 +245,158 @@ test('sweep encerra alertas de regras que deixaram de ser avaliadas', () => {
   m.sweep(new Set(), 1500);
   assert.equal(cleared.length, 1);
 });
+
+// ---------- Onde está o excesso (1/6 de oitava) ----------
+import { fractionalOctave, locatePeak, nearestThirdOctave, GRID } from '../js/dsp/octave.js';
+import { humAnalysis, isHumFrame } from '../js/dsp/hum.js';
+import { toneFix, fixLabel } from '../js/analysis/fixes.js';
+import { CHANNEL_RULES } from '../js/analysis/rules.js';
+
+/** Espectro com uma "lombada" larga (gaussiana em oitavas) somada ao piso. */
+function withBump(db, fc, widthOct, gainDb) {
+  for (let k = 1; k < db.length; k++) {
+    const oct = Math.log2((k * BIN_HZ) / fc);
+    db[k] = Math.max(db[k], -100 + gainDb * Math.exp(-0.5 * (oct / widthOct) ** 2));
+  }
+  return db;
+}
+
+test('1/6 de oitava: grade de ~22 Hz a 16 kHz, ancorada em 1 kHz', () => {
+  assert.ok(GRID[0] > 20 && GRID[0] < 23);
+  assert.ok(GRID.some((f) => Math.abs(f - 1000) < 1e-9));
+  assert.ok(Math.abs(GRID[GRID.length - 1] - 16000) < 1);
+  assert.equal(GRID.length, 58);
+});
+
+test('acha a frequência e a largura de um excesso dentro da região', () => {
+  // Excesso realista: +8 dB, largura ~0,6 oitava a −3 dB → Q ≈ 2,4.
+  const db = withBump(noiseFloor(), 185, 0.3, 8);
+  const loc = locatePeak(fractionalOctave(db, BIN_HZ), [80, 250]);
+  assert.ok(Math.abs(Math.log2(loc.freq / 185)) <= 1 / 6, `achou ${loc.freq}`);
+  assert.equal(loc.broad, false);
+  assert.ok(loc.q > 1.5 && loc.q < 3.5, `Q ${loc.q}`);
+});
+
+test('excesso estreito tem Q maior que excesso largo', () => {
+  const narrow = locatePeak(fractionalOctave(withBump(noiseFloor(), 400, 0.12, 30), BIN_HZ), [250, 1000]);
+  const wide = locatePeak(fractionalOctave(withBump(noiseFloor(), 400, 0.5, 30), BIN_HZ), [250, 1000]);
+  assert.ok(narrow.q > wide.q, `estreito ${narrow.q} × largo ${wide.q}`);
+});
+
+test('inclinação (máximo na borda da região) vira filtro largo, não pico falso', () => {
+  const db = noiseFloor();
+  for (let k = 1; k < db.length; k++) db[k] = -60 - 10 * Math.log2((k * BIN_HZ) / 80); // cai 10 dB/oitava
+  const loc = locatePeak(fractionalOctave(db, BIN_HZ), [80, 250]);
+  assert.equal(loc.broad, true);
+  assert.equal(loc.q, 0.7);
+});
+
+test('banda do EQ gráfico mais próxima', () => {
+  assert.equal(nearestThirdOctave(2460), 2500);
+  assert.equal(nearestThirdOctave(1000), 1000);
+  assert.equal(nearestThirdOctave(170), 160);
+});
+
+test('correção da voz com grave sobrando aponta a frequência medida', () => {
+  const voz = PROFILES.voz;
+  const rule = voz.rules.find((r) => r.id === 'graves');
+  const st = { octPow: fractionalOctave(withBump(noiseFloor(), 185, 0.25, 30), BIN_HZ) };
+  const fix = toneFix(rule, voz, st, rule.db + 2); // 2 dB acima do limiar
+  assert.equal(fix.kind, 'cut');
+  assert.equal(fix.measured, true);
+  assert.equal(fix.gainDb, -4); // passou 2 dB + 2 de margem
+  assert.ok(Math.abs(Math.log2(fix.freq / 185)) <= 1 / 6);
+  assert.match(fixLabel(fix), /^Corte de 4 dB em \d+ Hz, Q \d,\d$/);
+  // Corte nunca passa de 6 dB, mesmo com excesso enorme.
+  assert.equal(toneFix(rule, voz, st, rule.db + 30).gainDb, -6);
+  // Reforço limitado a 4 dB.
+  const presenca = voz.rules.find((r) => r.id === 'sem-presenca');
+  assert.equal(toneFix(presenca, voz, st, presenca.db - 20).gainDb, 4);
+});
+
+test('toda regra de timbre tem tipo de correção e explicação', () => {
+  for (const p of Object.values(PROFILES)) {
+    for (const r of p.rules) {
+      assert.ok(['hpf', 'lpf', 'cut', 'boost'].includes(r.fix?.kind), `${p.id}.${r.id} sem fix`);
+      if (['hpf', 'lpf', 'boost'].includes(r.fix.kind)) assert.ok(r.fix.freq > 0, `${p.id}.${r.id} sem frequência`);
+      assert.ok(r.why?.length > 30, `${p.id}.${r.id} sem explicação`);
+    }
+  }
+});
+
+test('excesso de timbre na mesma frequência de uma microfonia recente avisa a ligação', () => {
+  const voz = PROFILES.voz;
+  const rule = voz.rules.find((r) => r.id === 'estridente');
+  const db = withBump(noiseFloor(), 2500, 0.15, 40);
+  const base = { profileId: 'voz', signalSec: 10, bandPow: bandLevels(db, BIN_HZ, voz.ranges), octPow: fractionalOctave(db, BIN_HZ) };
+  const ctx = { channels: [] };
+  const recente = evaluateToneRule(rule, voz, { ...base, lastFeedback: { freq: 2480, t: 100 }, lastT: 105 }, ctx);
+  assert.ok(recente, 'a regra deveria disparar com este espectro');
+  assert.match(recente.note ?? '', /microfonia em ~2,5 kHz/);
+  const antiga = evaluateToneRule(rule, voz, { ...base, lastFeedback: { freq: 2480, t: 100 }, lastT: 120 }, ctx);
+  assert.equal(antiga.note, null, 'microfonia de 20 s atrás não contamina mais a média');
+  const longe = evaluateToneRule(rule, voz, { ...base, lastFeedback: { freq: 600, t: 100 }, lastT: 105 }, ctx);
+  assert.equal(longe.note, null, 'microfonia em outra frequência não tem relação');
+});
+
+// ---------- Zumbido de 60 Hz ----------
+test('zumbido: 60 + 180 Hz é reconhecido', () => {
+  const db = noiseFloor();
+  addTone(db, Math.round(60 / BIN_HZ), -70);
+  addTone(db, Math.round(180 / BIN_HZ), -75);
+  assert.equal(isHumFrame(humAnalysis(db, BIN_HZ, CONFIG.hum), CONFIG.hum), true);
+});
+
+test('zumbido: voz com nota em 120 Hz (harmônicos pares de 60) NÃO é zumbido', () => {
+  const db = noiseFloor();
+  for (const f of [120, 240, 360, 480]) addTone(db, Math.round(f / BIN_HZ), -60);
+  assert.equal(isHumFrame(humAnalysis(db, BIN_HZ, CONFIG.hum), CONFIG.hum), false);
+});
+
+test('zumbido: um pico isolado em 180 Hz não basta', () => {
+  const db = noiseFloor();
+  addTone(db, Math.round(180 / BIN_HZ), -60);
+  assert.equal(isHumFrame(humAnalysis(db, BIN_HZ, CONFIG.hum), CONFIG.hum), false);
+});
+
+test('regra de zumbido exige persistência na janela', () => {
+  const rule = CHANNEL_RULES.find((r) => r.id === 'zumbido');
+  const frames = (on) => Array.from({ length: 50 }, (_, i) => [i * 0.1, i < on ? 1 : 0]);
+  const humLast = [{ freq: 60, prominence: 18 }, { freq: 120, prominence: 4 }, { freq: 180, prominence: 12 }];
+  const ctx = { t: 4.9, settings: {} };
+  assert.equal(rule.evaluate({ humLog: frames(30), humLast }, ctx), null, '60% do tempo não basta');
+  const f = rule.evaluate({ humLog: frames(48), humLast }, ctx);
+  assert.equal(f.severity, 'atencao');
+  assert.deepEqual(f.fix.freqs, [60, 180]);
+  assert.equal(rule.evaluate({ humLog: frames(48).slice(0, 20), humLast }, ctx), null, 'janela incompleta');
+  assert.equal(rule.appliesTo({ type: 'baixo' }), false);
+  assert.equal(rule.appliesTo({ type: 'voz' }), true);
+});
+
+test('mede o Q de uma ressonância como o EQ paramétrico da mesa define (metade do ganho)', () => {
+  // Resposta exata de um EQ paramétrico (RBJ, o filtro "peaking" das mesas)
+  // sobre um espectro rosado (−3 dB por oitava), para vários Q.
+  const SR = 48000;
+  const peakingDb = (f, f0, gainDb, q) => {
+    const A = 10 ** (gainDb / 40), w0 = (2 * Math.PI * f0) / SR, al = Math.sin(w0) / (2 * q), c = Math.cos(w0);
+    const [b0, b1, b2, a0, a1, a2] = [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A];
+    const w = (2 * Math.PI * f) / SR;
+    const re = (x0, x1, x2) => x0 + x1 * Math.cos(w) + x2 * Math.cos(2 * w);
+    const im = (x1, x2) => -(x1 * Math.sin(w) + x2 * Math.sin(2 * w));
+    const num = re(b0, b1, b2) ** 2 + im(b1, b2) ** 2;
+    const den = re(a0, a1, a2) ** 2 + im(a1, a2) ** 2;
+    return 10 * Math.log10(num / den);
+  };
+  for (const [f0, q, g] of [[180, 1.5, 12], [400, 1, 12], [3000, 2, 12], [400, 1, 6], [250, 0.7, 8]]) {
+    const db = new Float32Array(N);
+    for (let k = 1; k < N; k++) {
+      const f = k * BIN_HZ;
+      db[k] = -60 - 3 * Math.log2(f / 1000) + peakingDb(f, f0, g, q);
+    }
+    const range = f0 < 250 ? [80, 250] : f0 < 1000 ? [250, 1000] : [1000, 4000];
+    assert.equal(locatePeak(fractionalOctave(db, BIN_HZ), range).broad, false, `f0 ${f0} Q ${q}: não achou a ressonância`);
+    const loc = locatePeak(fractionalOctave(db, BIN_HZ), range);
+    assert.ok(Math.abs(Math.log2(loc.freq / f0)) <= 1 / 12 + 0.01, `f0 ${f0}: achou ${loc.freq.toFixed(0)}`);
+    assert.ok(Math.abs(loc.q - q) / q < 0.2, `f0 ${f0} Q ${q}: mediu Q ${loc.q.toFixed(2)}`);
+  }
+});

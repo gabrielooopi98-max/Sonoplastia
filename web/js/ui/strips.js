@@ -14,10 +14,10 @@ import { setupCanvas } from './dom.js';
 import { typeOptionsHtml, typeColor, chNum } from './channel-types.js';
 
 const W = 58;
-// Altura do medidor conforme a altura da janela, para o espectro continuar
-// visível em telas baixas (netbook 1024×600 sobra ~480 px úteis no navegador).
-// Calculada quando a página abre.
-const H = window.innerHeight >= 860 ? 216 : window.innerHeight >= 680 ? 156 : 106;
+// Altura do medidor conforme a janela, para o espectro continuar visível em
+// telas baixas (netbook 1024×600 sobra ~480 px úteis no navegador) e no
+// celular (onde as faixas ficam acima do espectro). Calculada quando a página abre.
+const H = window.innerWidth <= 600 || window.innerHeight < 680 ? 106 : window.innerHeight >= 860 ? 216 : 156;
 const PAD = 4;
 const SEG = 5; // altura de cada segmento (4 px aceso + 1 px de vão)
 const RMS_X = 5;

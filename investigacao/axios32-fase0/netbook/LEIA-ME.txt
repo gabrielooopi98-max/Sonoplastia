@@ -1,0 +1,176 @@
+﻿ISA - FASE 0 - INSTRUÇÕES PARA O TÉCNICO DE SOM
+================================================
+
+O QUE É ISTO
+------------
+Estes arquivos GRAVAM a conversa que o AX Control já tem com a mesa Axios 32,
+enquanto você mexe em alguns controles. Nada é enviado para a mesa. Nenhum
+programa é instalado. Ninguém de fora acessa o netbook.
+
+Você não precisa programar nem editar nenhum arquivo: é só dar dois cliques
+nos arquivos numerados, na ordem, e seguir o que aparece na tela.
+
+No final, você envia UM arquivo .zip pelo Google Drive, pelo navegador,
+como faria com qualquer arquivo. Não precisa de pen drive.
+
+
+SE ESTA PASTA VEIO PELO GOOGLE DRIVE
+------------------------------------
+1. Baixe o arquivo .zip da pasta (ele vai para "Downloads").
+2. Clique com o botão direito no .zip > "Extrair tudo..." > escolha a
+   Área de Trabalho > "Extrair".
+3. Use os arquivos da pasta EXTRAÍDA (não os de dentro do .zip).
+
+
+QUANDO FAZER
+------------
+- Em um ENSAIO ou horário livre. NUNCA durante culto ou evento.
+- Reserve uns 40 minutos.
+- O som pode ficar desligado (amplificadores e caixas desligados é o ideal).
+
+
+ANTES DE COMEÇAR (obrigatório)
+------------------------------
+1. Abra o AX Control normalmente e confira que ele está conectado à mesa.
+2. SALVE UMA CENA de segurança no AX Control (dê um nome como "ANTES-ISA").
+3. Escolha um CANAL LIVRE (sem microfone em uso) e anote o número.
+   Confira que o PHANTOM (48 V) desse canal está DESLIGADO.
+4. Confira que o netbook tem internet e que você sabe entrar no Google
+   Drive (drive.google.com) com a sua conta Google. Isso só é usado no
+   final, para enviar o arquivo.
+5. Deixe o cabo de rede da mesa conectado e o AX Control aberto o tempo
+   todo (só o último teste, opcional, pede para fechar e abrir de novo).
+
+Este netbook precisa de Windows 10 atualizado ou Windows 11. O passo 1
+confere isso sozinho.
+
+
+PASSO A PASSO
+-------------
+Em cada passo o Windows pergunta "Deseja permitir...?". Clique em SIM.
+(Isso é necessário porque a ferramenta de gravação do Windows, o pktmon,
+exige permissão de administrador.) Se clicar em NÃO sem querer, aparece
+"A permissao foi negada": é só abrir o mesmo arquivo de novo.
+
+Se aparecer "O Windows protegeu o computador", clique em "Mais
+informações" e depois em "Executar assim mesmo". (Isso aparece quando
+os arquivos vieram da internet; eles não instalam nada.)
+
+  1-VERIFICAR.bat
+     Confere se este Windows tem o que é preciso. Só lê, não muda nada.
+     Se aparecer [PROBLEMA], pare e avise quem preparou a Fase 0.
+
+  2-DESCOBRIR-MESA.bat
+     Mostra com quem o AX Control está conversando.
+     Escolha o NÚMERO da linha que mostra o AX Control e aperte ENTER.
+     (O AX Control precisa estar aberto e conectado.)
+
+  3-GRAVAR-TESTES.bat
+     Guia você por 20 testes curtos (1 a 2 minutos cada). Em cada um:
+       a) Leia o que o teste pede e aperte ENTER para começar
+          (ou P para pular aquele teste, S para sair).
+       b) Quando aparecer "NÃO mexa em nada", não toque no AX Control.
+       c) Quando aparecer "FAÇA A ALTERAÇÃO AGORA", faça só aquela
+          alteração, SEMPRE no canal livre, e aperte ENTER assim que terminar.
+       d) Quando aparecer "DESFAÇA AGORA", volte exatamente ao valor de antes
+          e aperte ENTER assim que terminar.
+       e) Se ele perguntar o valor (ex.: "-5 dB"), digite o que aparece na
+          tela do AX Control. Se não souber, só aperte ENTER.
+       f) No fim de cada teste ele pergunta se o AX Control continuou
+          NORMAL. Responda S (sim) ou N (não).
+
+     Os testes são: repouso (1 minuto sem mexer), fader, ganho, mute,
+     equalizador (ganho, frequência, largura, grave, agudo), filtro HPF,
+     compressor, gate, pan, envio AUX 1, envio de efeito 1, nome do canal
+     (mudar para TESTE e voltar), troca de telas e, se quiser, fechar e
+     abrir o AX Control.
+
+     Se um controle não existir no AX Control, aperte P e pule o teste.
+     Dá para sair (S) e continuar outro dia: rode 3-GRAVAR-TESTES de novo
+     e pule (P) os que já foram feitos.
+
+  4-EMPACOTAR-E-COPIAR.bat
+     Junta tudo em UM arquivo .zip, confere se ele ficou certo e abre a
+     pasta com o arquivo já selecionado. Anote o que aparece na tela:
+        Arquivo:  ISA-fase0-AAAAMMDD-HHMM.zip
+        Tamanho:  (por exemplo, 12,3 MB)
+        Código:   (12 letras e números)
+     Ele NÃO envia nada sozinho e NÃO apaga nada.
+
+
+ENVIAR PELO GOOGLE DRIVE (depois do passo 4)
+--------------------------------------------
+  1. Abra o navegador (Chrome, Edge...) e entre em  drive.google.com
+     com a sua conta Google. Não salve a senha se o netbook for usado
+     por outras pessoas.
+  2. Arraste o arquivo .zip da pasta que abriu para dentro da página do
+     Google Drive. (Ou clique em "+ Novo" > "Upload de arquivo" e escolha
+     o arquivo em C:\ISA-fase0-ENVIAR.)
+  3. Espere aparecer "Upload concluído" no canto da tela. NÃO feche o
+     navegador antes disso. Com internet lenta pode demorar alguns minutos.
+  4. Confira: o arquivo aparece no Drive com o MESMO NOME e mais ou menos o
+     MESMO TAMANHO que o passo 4 mostrou. Se faltar ou parecer menor,
+     envie de novo.
+  5. Compartilhe SÓ com o responsável pelo ISA:
+       botão direito no arquivo > "Compartilhar" > digite o e-mail dele >
+       deixe como "Leitor" > "Enviar".
+     Se quiser, escreva o CÓDIGO do passo 4 na mensagem.
+     NÃO escolha "Qualquer pessoa com o link".
+  6. Se o netbook não for seu, saia da conta Google no navegador ao
+     terminar (clique na sua foto > "Sair").
+
+Se aparecerem vários arquivos .zip em C:\ISA-fase0-ENVIAR, envie o
+mais novo (o que o passo 4 deixou selecionado).
+
+
+DEPOIS QUE O RESPONSÁVEL CONFIRMAR
+----------------------------------
+Mantenha tudo no netbook até o responsável pelo ISA avisar que RECEBEU o
+arquivo e que ele ABRIU CERTO. Só então dê dois cliques em
+APAGAR-GRAVACOES.bat e responda S. Se ele pedir para enviar de novo, o
+arquivo continua em C:\ISA-fase0-ENVIAR.
+
+
+SE ALGO DER ERRADO
+------------------
+Se o AX Control travar, desconectar, ficar lento ou a mesa fizer algo
+estranho:
+  1. Feche a janela preta.
+  2. Dê dois cliques em PARAR-AGORA.bat. Ele para a gravação, devolve o
+     netbook ao normal e CONFERE. Tem que aparecer:
+        [OK] Gravação parada (conferido) e filtro removido.
+     Se ele mandar reiniciar o netbook, reinicie, rode o PARAR-AGORA de
+     novo e depois abra o AX Control como de costume.
+  3. Se for preciso, carregue a cena "ANTES-ISA" no AX Control.
+  4. Anote o que aconteceu e avise quem preparou a Fase 0.
+Se você respondeu N na pergunta "continuou NORMAL?", a gravação para
+sozinha. Não tente de novo antes de conversar.
+
+IMPORTANTE: se a janela preta for fechada no X no meio de um teste, a
+gravação pode continuar escondida. Sempre que fechar a janela assim,
+rode o PARAR-AGORA.
+
+Se aparecer "O filtro da mesa não está mais ativo", feche a janela e
+abra o 3-GRAVAR-TESTES de novo (pule com P os testes já feitos).
+
+
+ONDE FICAM OS ARQUIVOS
+----------------------
+  C:\ISA-fase0\          gravações e anotações
+  C:\ISA-fase0-ENVIAR\   o pacote .zip pronto  (ISA-fase0-AAAAMMDD-HHMM.zip)
+  Google Drive           a cópia que você enviou
+Os dois primeiros ficam no netbook até você rodar o APAGAR-GRAVACOES.
+
+Compartilhe o .zip SOMENTE com o responsável pelo ISA. O pacote tem o
+endereço da mesa na rede da igreja e os nomes dos canais: não publique
+em grupos nem em redes sociais, e não crie link público.
+
+
+AO TERMINAR
+-----------
+- Confira que o AX Control continua funcionando.
+- Se quiser, carregue a cena "ANTES-ISA" para garantir que tudo voltou.
+- Envie o .zip pelo Google Drive (veja acima) e espere a confirmação
+  antes de apagar qualquer coisa.
+- Nada fica rodando no netbook depois que cada passo termina normalmente.
+  Na dúvida, rode o PARAR-AGORA: ele não atrapalha nada.

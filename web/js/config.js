@@ -68,6 +68,18 @@ export const CONFIG = {
     maxMissedFrames: 1,
   },
 
+  // Zumbido da rede elétrica (60 Hz no Brasil) e múltiplos. Ver dsp/hum.js.
+  hum: {
+    mainsHz: 60,
+    harmonics: 4, // 60, 120, 180, 240 Hz
+    minProminenceDb: 10, // pico acima da vizinhança (1/3 de oitava)
+    neighborhoodOct: 1 / 3,
+    excludeBins: 2,
+    windowSec: 5,
+    minRatio: 0.8, // presente em 80% das análises da janela
+    minRmsDb: -90, // analisa mesmo em canal "quieto": zumbido aparece nas pausas
+  },
+
   balance: { playbackOverVocalDb: 6, rmsSlowTauSec: 3 },
 
   historyMaxItems: 500,

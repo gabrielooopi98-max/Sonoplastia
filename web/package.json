@@ -2,12 +2,11 @@
   "name": "isa-web",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=22" },
+  "engines": { "node": ">=16" },
   "description": "ISA - Assistente de Som (versão navegador): análise de áudio real em tempo real",
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test",
-    "simulador": "node server/axios/simulator.js"
+    "test": "node --test"
   }
 }

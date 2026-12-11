@@ -4,7 +4,6 @@
 //   AudioWorklet (~40x/s) ─► handleReport() ─► níveis de cada canal
 //                                  └─ a cada 100 ms ─► runAnalysis() ─► regras ─► alertas
 //   requestAnimationFrame (~60x/s) ─► desenha medidores e espectro
-//   copiloto (servidor local) ◄─► estado da mesa, Aplicar/Desfazer, automático
 //
 // A análise é disparada pelo RELÓGIO DO ÁUDIO, não por timers. Assim ela
 // continua funcionando mesmo se a aba ficar em segundo plano (o navegador
@@ -21,13 +20,14 @@ import { SpectrumView } from './ui/spectrum.js';
 import { AssistantView } from './ui/assistant.js';
 import { HistoryView } from './ui/history.js';
 import { SettingsView } from './ui/settings.js';
-import { MixerView } from './ui/mixer-view.js';
-import { CopilotClient } from './copilot/client.js';
-import { actionFor, isToneRule, autoEligible } from './copilot/actions.js';
+import { DiagnoseView } from './ui/diagnose.js';
+import { fixMarkers } from './analysis/fixes.js';
 import { SEVERITY, fmtClock, escapeHtml } from './ui/dom.js';
 import { typeColor, chNum } from './ui/channel-types.js';
-import { fmtSignedDb, fmtDb } from './dsp/units.js';
+import { fmtSignedDb } from './dsp/units.js';
 import { load, save } from './storage.js';
+import { MixerSnapshot } from './mixer/snapshot.js';
+import { OperatorSource, pull } from './mixer/sources.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -43,9 +43,23 @@ const app = {
   lastAnalysisT: null,
   wakeLock: null,
   displayBuf: new Float32Array(CONFIG.fftSize / 2),
+  // Retrato da mesa: hoje só com o que o operador digitou. Nenhuma conexão com a
+  // mesa (ver js/mixer/). __isa.mixer.toJSON() no Console mostra o retrato.
+  mixer: new MixerSnapshot(),
 };
 // Exposto para você inspecionar no DevTools (F12 → Console → digite __isa).
 window.__isa = app;
+
+const operatorSource = new OperatorSource(() => app.configs, () => app.settings);
+// O retrato é opcional: um dado inesperado nele nunca pode impedir o ISA de funcionar.
+const syncMixer = () => {
+  try {
+    pull(app.mixer, operatorSource);
+  } catch (err) {
+    console.warn('Retrato da mesa não atualizado:', err.message);
+  }
+};
+syncMixer();
 
 const channelName = (i) => (i === null || i === undefined ? 'Geral' : app.configs[i]?.name ?? `Canal ${i + 1}`);
 
@@ -58,8 +72,6 @@ const alerts = new AlertManager({
   },
   onClear: (a) => {
     history.closeAlert(a);
-    copilotUi.pending.delete(a.id);
-    copilotUi.autoTried.delete(a.id);
     refreshAlertsUI();
   },
 });
@@ -74,6 +86,7 @@ const strips = new StripsView($('#strips'), {
     }
     Object.assign(app.configs[i], patch);
     save('isa.channels', app.configs);
+    syncMixer();
     if (patch.type) strips.setType(i, patch.type); // cor e seletor da faixa
     if (i === app.selected) renderSpectrumChip();
     refreshAlertsUI();
@@ -85,18 +98,20 @@ const strips = new StripsView($('#strips'), {
 const spectrum = new SpectrumView($('#spectrum'));
 const assistant = new AssistantView($('#assistant-body'), {
   onSelect: selectChannel,
-  copilotHtml: (a) => copilotNoteHtml(a),
-  onCopilot: (btn) => onCopilotButton(btn),
 });
+const diagnose = new DiagnoseView($('#view-diagnose'), { onSelectChannel: selectChannel });
 new SettingsView($('#view-settings'), app.settings, {
   onChange: (s) => {
     save('isa.settings', s);
+    syncMixer();
     applyWakeLock();
+    refreshAlertsUI(); // o passo a passo depende de "Minha mesa"
   },
   onResetChannels: () => {
     app.configs = [];
     ensureConfigs(app.info?.channels ?? 0);
     save('isa.channels', app.configs);
+    syncMixer();
     if (app.running) {
       strips.build(app.configs.slice(0, app.info.channels), app.selected);
       renderSpectrumChip();
@@ -117,7 +132,8 @@ document.addEventListener('click', (e) => {
 function showView(name) {
   for (const btn of document.querySelectorAll('.rail-item')) btn.classList.toggle('active', btn.dataset.view === name);
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== `view-${name}`;
-  if (name === 'mixer') mixerView.render();
+  if (document.body.dataset.view !== name) window.scrollTo(0, 0); // celular: cada tela começa do topo
+  document.body.dataset.view = name; // no celular, o CSS só mostra o assistente no Monitor
 }
 
 // ---------- status e botões ----------
@@ -180,6 +196,11 @@ $('#btn-permission').addEventListener('click', async () => {
 $('#device-select').addEventListener('change', (e) => save('isa.lastDevice', e.target.value));
 $('#btn-start').addEventListener('click', start);
 $('#btn-stop').addEventListener('click', () => stop('Análise parada pelo operador.'));
+// Contador de alertas leva às recomendações (no celular elas ficam abaixo do espectro).
+$('#alert-counter').addEventListener('click', () => {
+  showView('monitor');
+  $('.assistant').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 navigator.mediaDevices?.addEventListener?.('devicechange', () => {
   if (!app.running) refreshDevices().catch(() => {});
 });
@@ -218,6 +239,7 @@ async function start() {
     app.info = info;
     ensureConfigs(info.channels);
     save('isa.channels', app.configs);
+    syncMixer();
     app.states = Array.from({ length: info.channels }, (_, i) => createChannelState(i));
     app.selected = Math.min(app.selected, info.channels - 1);
     app.lastAnalysisT = null;
@@ -227,11 +249,13 @@ async function start() {
     renderSpectrumChip();
     $('#empty-state').hidden = true;
     $('#monitor-grid').hidden = false;
+    // Poucos canais: faixas ao lado do espectro (o espectro ganha a área livre).
+    $('#monitor-grid').classList.toggle('few', info.channels <= 8);
 
-    $('#channels-info').textContent =
-      info.channels < CONFIG.requestedChannels
-        ? `${info.channels} de ${CONFIG.requestedChannels} canais entregues pelo navegador · veja o Guia`
-        : `${info.channels} canais`;
+    const limited = info.channels < CONFIG.requestedChannels;
+    $('#channels-info').innerHTML = limited
+      ? `${info.channels} de ${CONFIG.requestedChannels} canais <a href="#" data-goto="guide" title="O navegador costuma entregar só 2 canais da USB. Veja o Guia.">por quê?</a>`
+      : `${info.channels} canais`;
     setStatus('live', 'Análise ativa', info.label);
     showSourceMeta(info);
     history.addEvent(`Análise iniciada: ${info.label}, ${info.channels} canal(is), ${info.sampleRate} Hz`);
@@ -248,7 +272,6 @@ async function stop(reason, unexpected = false) {
   if (!app.running) return;
   app.running = false;
   alerts.clearAll();
-  sendHeartbeat(true);
   await app.engine.stop();
   history.addEvent(reason);
   releaseWakeLock();
@@ -284,6 +307,7 @@ function runAnalysis(t, dt) {
   const ctx = {
     t,
     settings: app.settings,
+    mixer: app.mixer, // retrato da mesa; nenhuma regra o usa ainda (aguarda a Fase 0)
     channels: app.states.map((state, i) => ({ state, config: app.configs[i] })),
   };
   const nowMs = t * 1000;
@@ -318,93 +342,9 @@ function runAnalysis(t, dt) {
     if (!cur || SEVERITY[a.severity].order < SEVERITY[cur].order) sev.set(a.channel, a.severity);
   }
   strips.setAlertSeverities(sev);
-
-  sendHeartbeat();
-  runCopilotAuto();
 }
 
-// ---------- copiloto da mesa ----------
-// O navegador só PEDE. O servidor (server/copilot/) confere tudo de novo e
-// recusa o que estiver fora dos limites. Ver o Guia → "Copiloto da mesa".
-const copilot = new CopilotClient({
-  onState: () => onCopilotState(),
-  onNotice: (n) => onCopilotNotice(n),
-  onLink: () => onCopilotState(),
-});
-window.__isa.copilot = copilot;
-const copilotUi = {
-  pending: new Map(), // id do alerta → {pending} | {error}
-  autoTried: new Map(), // id do alerta → {ok, at}
-  autoBusy: false,
-  lastBeat: 0,
-};
-
-const mixerView = new MixerView($('#view-mixer'), {
-  client: copilot,
-  getChannels: () => (app.running ? app.configs.slice(0, app.info.channels) : app.configs),
-  onMapChange: (i, mx) => {
-    if (!app.configs[i]) return;
-    app.configs[i].mixerCh = mx;
-    save('isa.channels', app.configs);
-    refreshAlertsUI();
-  },
-  onUseNames: () => {
-    const chans = copilot.state?.channels ?? [];
-    let n = 0;
-    app.configs.forEach((cfg, i) => {
-      const name = chans[cfg.mixerCh]?.name?.trim();
-      if (cfg.mixerCh === null || cfg.mixerCh === undefined || !name) return;
-      cfg.name = name;
-      if (cfg.type === 'outro') cfg.type = suggestTypeFromName(name) ?? 'outro';
-      n++;
-    });
-    save('isa.channels', app.configs);
-    if (app.running) {
-      strips.build(app.configs.slice(0, app.info.channels), app.selected);
-      renderSpectrumChip();
-    }
-    if (n) history.addEvent(`Nomes de ${n} canal(is) copiados da mesa.`);
-    return n;
-  },
-});
-
-/** Avisa o servidor que a análise está viva. Sem isso, o automático desliga. */
-function sendHeartbeat(stopped = false) {
-  if (!copilot.state?.connected) return;
-  const now = Date.now();
-  if (!stopped && now - copilotUi.lastBeat < 1000) return;
-  copilotUi.lastBeat = now;
-  copilot.heartbeat(!stopped && app.running);
-}
-
-function onCopilotState() {
-  const s = copilot.state;
-  const chip = $('#copilot-chip');
-  const mode = copilot.online && s?.connected ? s.mode : null;
-  const sim = s?.simulator ? ' · simulador' : '';
-  if (!copilot.online) {
-    chip.className = 'mode-chip idle';
-    chip.textContent = 'Somente análise';
-    chip.title = 'O copiloto da mesa não está disponível (servidor local não responde). Nada é enviado para a mesa.';
-  } else if (!s.connected) {
-    chip.className = 'mode-chip idle';
-    chip.textContent = 'Somente análise';
-    chip.title = 'Mesa não conectada. Nada é enviado para a mesa.';
-  } else {
-    chip.className = `mode-chip cop-${mode}`;
-    chip.textContent = { off: 'Copiloto desligado', assist: 'Copiloto assistido', auto: 'Copiloto automático' }[mode] + sim;
-    chip.title = mode === 'off' ? 'Mesa conectada, mas nada é enviado sem ligar o copiloto.' : 'Clique para abrir a tela da mesa.';
-  }
-  $('#btn-panic').hidden = !mode || mode === 'off';
-  mixerView.render();
-  refreshAlertsUI();
-}
-
-function onCopilotNotice(n) {
-  history.addEvent(`Copiloto: ${n.text}`);
-  toast(n.text, n.level);
-}
-
+// ---------- avisos flutuantes ----------
 function toast(text, level = 'info', sticky = level === 'crit') {
   const el = document.createElement('div');
   el.className = `toast ${level}`;
@@ -412,114 +352,6 @@ function toast(text, level = 'info', sticky = level === 'crit') {
   el.querySelector('button').addEventListener('click', () => el.remove());
   $('#toasts').append(el);
   if (!sticky) setTimeout(() => el.remove(), 8000);
-}
-
-async function panic() {
-  await copilot.panic();
-}
-$('#btn-panic').addEventListener('click', panic);
-$('#copilot-chip').addEventListener('click', () => {
-  if (copilot.state?.connected) showView('mixer');
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && copilot.state?.mode && copilot.state.mode !== 'off') panic();
-});
-
-const mixerLabel = (mx) => {
-  const name = copilot.state?.channels?.[mx]?.name;
-  return `canal ${chNum(mx)} da mesa${name ? ` (${escapeHtml(name)})` : ''}`;
-};
-
-/** Parte do copiloto em cada anotação do assistente. */
-function copilotNoteHtml(a) {
-  const s = copilot.state;
-  if (!copilot.online || !s?.connected || s.mode === 'off') return '';
-  if (isToneRule(a)) {
-    return `<p class="cop-line">Copiloto: este ajuste precisa de EQ, que o ISA ainda não controla nesta mesa.</p>`;
-  }
-  const spec = actionFor(a);
-  if (!spec || a.channel === null || a.channel === undefined) return '';
-  const mx = app.configs[a.channel]?.mixerCh;
-  if (mx === null || mx === undefined) {
-    return `<p class="cop-line">Copiloto: ligue este canal a um canal da mesa em <a href="#" data-goto="mixer">Mesa</a> para poder ${spec.text}.</p>`;
-  }
-  const rec = s.actions.find((x) => x.alertKey === a.id);
-  const local = copilotUi.pending.get(a.id) ?? {};
-  if (local.pending || rec?.status === 'aplicando') {
-    return `<div class="cop"><span class="cop-tag">Copiloto</span><span>Aplicando…</span></div>`;
-  }
-  if (rec?.status === 'aplicada') {
-    return `<div class="cop"><span class="cop-tag done">${rec.origin === 'auto' ? 'Automático' : 'Aplicado'}</span>
-      <span>${escapeHtml(rec.label)} do ${mixerLabel(mx)}: ${fmtDb(rec.beforeDb)} → ${fmtDb(rec.afterDb)}</span>
-      <button class="btn small" data-cop="undo" data-id="${escapeHtml(rec.id)}">Desfazer</button></div>
-      ${a.present ? '<p class="cop-line">O problema continua. Avalie no ouvido antes de reduzir mais.</p>' : ''}`;
-  }
-  const autoNote = s.mode === 'auto' && spec.auto
-    ? '<p class="cop-line">Modo automático: aplica sozinho se o problema persistir.</p>'
-    : '';
-  const prev = rec ? `<p class="cop-line">Ação anterior: ${escapeHtml(rec.status)}.</p>` : '';
-  const err = local.error ? `<p class="cop-line err">${escapeHtml(local.error)}</p>` : '';
-  return `<div class="cop"><span class="cop-tag">Copiloto</span>
-      <span>${spec.text[0].toUpperCase() + spec.text.slice(1)} no ${mixerLabel(mx)}.</span>
-      <button class="btn small primary" data-cop="apply" data-alert="${escapeHtml(a.id)}">Aplicar</button></div>${autoNote}${prev}${err}`;
-}
-
-async function onCopilotButton(btn) {
-  if (btn.dataset.cop === 'undo') {
-    btn.disabled = true;
-    const r = await copilot.undo(btn.dataset.id);
-    if (!r.ok) toast(r.error, 'warn');
-    refreshAlertsUI();
-    return;
-  }
-  if (btn.dataset.cop === 'apply') {
-    const a = alerts.active().find((x) => x.id === btn.dataset.alert);
-    if (a) await requestCopilotAction(a, 'operador');
-  }
-}
-
-async function requestCopilotAction(a, origin) {
-  const spec = actionFor(a);
-  const mx = app.configs[a.channel]?.mixerCh;
-  if (!spec || mx === null || mx === undefined) return { ok: false };
-  copilotUi.pending.set(a.id, { pending: true });
-  refreshAlertsUI();
-  const r = await copilot.action({
-    ch: mx,
-    param: spec.param,
-    deltaDb: spec.deltaDb,
-    origin,
-    reason: `${a.title} (${channelName(a.channel)})`,
-    alertKey: a.id,
-  });
-  copilotUi.pending.set(a.id, r.ok ? {} : { error: r.error });
-  refreshAlertsUI();
-  return r;
-}
-
-/**
- * Modo automático: no máximo UMA ação por alerta. Se o servidor recusar
- * (ex.: operador mexeu no canal), tenta de novo só depois de 6 s.
- */
-async function runCopilotAuto() {
-  if (copilot.state?.mode !== 'auto' || copilotUi.autoBusy) return;
-  const now = Date.now();
-  for (const a of alerts.active()) {
-    const spec = actionFor(a);
-    const mx = app.configs[a.channel]?.mixerCh;
-    if (!spec?.auto || mx === null || mx === undefined) continue;
-    const tried = copilotUi.autoTried.get(a.id);
-    if (tried && !tried.ok && now - tried.at < 6000) continue;
-    if (!autoEligible(a, spec, now, tried?.ok)) continue;
-    copilotUi.autoBusy = true;
-    try {
-      const r = await requestCopilotAction(a, 'auto');
-      copilotUi.autoTried.set(a.id, { ok: !!r.ok, at: Date.now() });
-    } finally {
-      copilotUi.autoBusy = false;
-    }
-    return; // uma por rodada
-  }
 }
 
 // ---------- interface ----------
@@ -544,7 +376,8 @@ function renderSpectrumChip() {
 
 function refreshAlertsUI() {
   const active = alerts.active();
-  assistant.render({ running: app.running, alerts: active, configs: app.configs, states: app.states });
+  assistant.render({ running: app.running, alerts: active, configs: app.configs, states: app.states, settings: app.settings });
+  diagnose.update({ running: app.running, alerts: active, configs: app.configs, channels: app.states.length, settings: app.settings });
 
   const withSignal = app.states.filter((s) => s.hasSignal).length;
   $('#as-sub').textContent = app.running ? `Ouvindo ${withSignal} de ${app.states.length} canal(is) com sinal` : 'Em espera';
@@ -599,7 +432,9 @@ function frame(now) {
     const st = app.states[app.selected];
     const data = st?.hasSignal ? app.engine.readSpectrum(app.selected, app.displayBuf) : null;
     const profile = getProfile(app.configs[app.selected]?.type);
-    spectrum.draw(data, app.engine.binHz, st?.feedbackSuspects ?? [], 'Sem sinal neste canal', profile.color, profile.bandList);
+    // Correções sugeridas para este canal aparecem como marcas no espectro.
+    const markers = alerts.active().filter((a) => a.channel === app.selected).flatMap((a) => fixMarkers(a.fix));
+    spectrum.draw(data, app.engine.binHz, st?.feedbackSuspects ?? [], 'Sem sinal neste canal', profile.color, profile.bandList, markers);
     updateBandReadout(now);
   }
   requestAnimationFrame(frame);
@@ -630,8 +465,8 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- ISA aberto em mais de uma aba ----------
 // O iniciar.bat abre uma aba nova cada vez que é executado. Duas abas
-// analisando ao mesmo tempo atrapalham o copiloto (quando uma para, o
-// automático é desligado). As abas se avisam por um BroadcastChannel.
+// analisando ao mesmo tempo dobram o uso de processador (pesado num netbook)
+// e geram alertas repetidos. As abas se avisam por um BroadcastChannel.
 const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('isa-abas') : null;
 let warnedTabs = false;
 if (tabs) {

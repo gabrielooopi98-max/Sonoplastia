@@ -7,14 +7,14 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-rem O copiloto da mesa precisa do Node.js 22 ou mais novo (WebSocket embutido).
-node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 22 ? 0 : 1)"
+rem O servidor usa recursos do Node.js 16 ou mais novo.
+node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 16 ? 0 : 1)"
 if errorlevel 1 (
   echo.
   echo Este computador tem o Node.js antigo:
   node --version
-  echo O ISA precisa do Node.js 22 ou mais novo. Instale a versao LTS em https://nodejs.org
-  echo Observacao: o Node.js 22 exige Windows 10 ou 11.
+  echo O ISA precisa do Node.js 16 ou mais novo. Instale a versao LTS em https://nodejs.org
+  echo Se este Windows for antigo demais para o Node.js, use a versao online do ISA, explicada no README.
   pause
   exit /b 1
 )

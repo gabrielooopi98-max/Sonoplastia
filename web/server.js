@@ -5,26 +5,18 @@
 // como arquivo, o áudio e os módulos JavaScript ficam bloqueados.
 //
 // Ele escuta só em 127.0.0.1: nenhum outro computador da rede consegue acessar.
-//
-// Além das páginas, ele hospeda o COPILOTO da mesa (pasta server/): é o
-// servidor, e não o navegador, que conversa com a mesa e aplica os limites.
 
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CopilotService } from './server/copilot/service.js';
-import { createApi } from './server/api.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT) || 5173;
 
-// Pastas que nunca são servidas como arquivo (registros, código do servidor).
-const PRIVATE = ['data', 'server', 'tests'];
-
-const copilot = new CopilotService({ dataDir: path.join(ROOT, 'data') });
-const api = createApi(copilot, { port: PORT });
+// Pastas que nunca são servidas como arquivo.
+const PRIVATE = ['tests'];
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -39,7 +31,6 @@ const TYPES = {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${HOST}`);
-    if (await api(req, res, url.pathname)) return;
     let rel = decodeURIComponent(url.pathname);
     if (rel.endsWith('/')) rel += 'index.html';
     const file = path.normalize(path.join(ROOT, rel));

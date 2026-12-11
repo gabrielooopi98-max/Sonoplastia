@@ -5,10 +5,6 @@
 // durante um culto. Aqui:
 //   - o achado precisa persistir por `onDelayMs` para virar alerta;
 //   - o alerta só é encerrado depois de `offDelayMs` sem o achado.
-//
-// `alert.present` diz se o problema está acontecendo AGORA (true) ou se o
-// alerta só continua aberto pela histerese (false). O copiloto automático
-// só age quando é true.
 
 export class AlertManager {
   #entries = new Map();
@@ -38,7 +34,6 @@ export class AlertManager {
       e.clearSince = null;
       if (e.alert) {
         Object.assign(e.alert, finding); // atualiza evidência e severidade
-        e.alert.present = true;
         return e.alert;
       }
       if (e.pendingSince === null) e.pendingSince = nowMs;
@@ -51,14 +46,12 @@ export class AlertManager {
           startedAt: Date.now(),
           endedAt: null,
           active: true,
-          present: true,
         };
         this.onRaise?.(e.alert);
       }
     } else {
       e.pendingSince = null;
       if (e.alert) {
-        e.alert.present = false;
         if (e.clearSince === null) e.clearSince = nowMs;
         if (nowMs - e.clearSince >= offDelayMs) this.#close(e);
       }

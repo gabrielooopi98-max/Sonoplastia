@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="css/styles.css">
   <script type="module" src="js/main.js"></script>
 </head>
-<body>
+<body data-view="monitor">
 <div class="app">
 
   <!-- ===== Barra de navegação ===== -->
@@ -21,9 +21,9 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V9M12 20V4M18 20v-7"/><path d="M4 9h4M10 13h4M16 16h4"/></svg>
       <span>Monitor</span>
     </button>
-    <button class="rail-item" data-view="mixer">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M17 4v16"/><rect x="4.5" y="12" width="5" height="3" rx="0.5"/><rect x="14.5" y="7" width="5" height="3" rx="0.5"/></svg>
-      <span>Mesa</span>
+    <button class="rail-item" data-view="diagnose">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/><path d="M7.5 10.5h1.5l1-2 1.5 4 1-2h1"/></svg>
+      <span>Diagnóstico</span>
     </button>
     <button class="rail-item" data-view="history">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
@@ -57,17 +57,17 @@
 
     <div class="tb-controls">
       <button id="btn-permission" class="btn">Permitir acesso ao áudio</button>
-      <select id="device-select" class="select" disabled aria-label="Entrada de áudio">
-        <option value="">Permita o acesso primeiro</option>
-      </select>
-      <button id="btn-start" class="btn primary" disabled>Iniciar análise</button>
-      <button id="btn-stop" class="btn danger" hidden>Parar análise</button>
+      <div class="transport" role="group" aria-label="Entrada de áudio">
+        <select id="device-select" class="select" disabled aria-label="Entrada de áudio">
+          <option value="">Permita o acesso primeiro</option>
+        </select>
+        <button id="btn-start" class="btn primary" disabled><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z"/></svg>Iniciar análise</button>
+        <button id="btn-stop" class="btn" hidden><svg class="ico stop" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>Parar análise</button>
+      </div>
     </div>
 
     <div class="tb-right">
-      <button id="btn-panic" class="btn panic" hidden title="Desliga o copiloto e interrompe qualquer ajuste (tecla Esc)">Parar copiloto</button>
-      <div id="copilot-chip" class="mode-chip idle" title="Nada é enviado para a mesa.">Somente análise</div>
-      <div id="alert-counter" class="alert-counter" hidden></div>
+      <button id="alert-counter" type="button" class="alert-counter" hidden title="Ver as recomendações"></button>
       <div id="clock" class="clock">--:--</div>
     </div>
   </header>
@@ -90,9 +90,9 @@
         <section class="panel console">
           <header class="panel-head">
             <h2>Canais</h2>
-            <span id="channels-info" class="panel-note"></span>
           </header>
           <div id="strips" class="strips"></div>
+          <footer id="channels-info" class="panel-foot"></footer>
         </section>
         <section class="panel rta">
           <header class="panel-head">
@@ -105,7 +105,7 @@
       </div>
     </section>
 
-    <section id="view-mixer" class="view" hidden></section>
+    <section id="view-diagnose" class="view" hidden></section>
     <section id="view-history" class="view" hidden></section>
     <section id="view-settings" class="view" hidden></section>
 
@@ -143,16 +143,14 @@
       </article>
 
       <article class="guide-block">
-        <h3>Copiloto da mesa</h3>
-        <p>O copiloto deixa o ISA ajustar a mesa pela rede. Ele é <b>opcional</b> e começa sempre <b>desligado</b>.</p>
+        <h3>Do alerta à solução</h3>
         <ol>
-          <li>Na tela <b>Mesa</b>, digite o IP da Axios e clique em <b>Conectar</b>. O ISA lê o modelo, os nomes e os valores dos 32 canais, e confere se os valores fazem sentido.</li>
-          <li>Ligue cada canal USB ao canal da mesa correspondente. <b>Usar nomes da mesa</b> copia os nomes da mesa para as faixas.</li>
-          <li>Faça a <b>verificação</b> em dois canais sem nada conectado: o ISA mexe no fader e no ganho, você confirma no AX Control se mudou no canal certo, e o valor original volta.</li>
-          <li>Escolha o modo: <b>Assistido</b> (botão Aplicar em cada recomendação de nível) ou <b>Automático</b> (age sozinho só em clipping persistente e microfonia crescendo).</li>
+          <li><b>Na mesa</b>: cada anotação traz a correção concreta. Num excesso de timbre, a frequência e o Q são <b>medidos</b> no espectro do canal (o ponto mais forte da região e a largura dele). A mesma marca aparece em âmbar no espectro.</li>
+          <li><b>Entender e resolver</b>: abra na anotação para ver por que o problema acontece, como confirmar no ouvido e o passo a passo na mesa.</li>
+          <li><b>Diagnóstico</b>: comece pelo que você está ouvindo ("apito", "voz embolada", "zumbido"…). O ISA mostra se está medindo isso agora, as causas mais comuns e os passos.</li>
+          <li><b>Histórico → Resumo</b>: depois do culto, veja o que mais se repetiu, as frequências de microfonia recorrentes e o que deixar pronto para o próximo. <b>Copiar resumo</b> gera um texto para mandar à equipe.</li>
         </ol>
-        <p>Ele <b>só reduz</b>, no máximo 3 dB por vez e 6 dB por canal, em rampa suave, e confere cada mudança relendo a mesa. Se você mexer num canal, o automático fica 30 segundos longe dele. Toda ação pode ser desfeita, desde que ninguém tenha mexido depois.</p>
-        <p class="callout">O protocolo da Axios não é oficial: foi descoberto por outra pessoa numa Axios 24 e <b>ainda não foi testado numa Axios 32</b>. Por isso a verificação é obrigatória. Use o automático pela primeira vez num ensaio, nunca direto num culto. A tecla <b>Esc</b> ou o botão <b>Parar copiloto</b> desligam tudo na hora.</p>
+        <p class="callout">Configure <b>Ajustes → Minha mesa</b>: dizendo se a sua Axios tem filtro passa-altas, EQ paramétrico nos canais e EQ gráfico nas saídas, o passo a passo deixa de mostrar alternativas.</p>
       </article>
 
       <article class="guide-block">
@@ -162,6 +160,8 @@
           <dd>O sinal bateu no limite digital e foi "achatado". Isso é distorção audível e acontece na entrada: a solução quase sempre é reduzir o <b>ganho</b>.</dd>
           <dt><span class="sev-chip sev-critico">Crítico</span> / <span class="sev-chip sev-atencao">Atenção</span> Possível microfonia</dt>
           <dd>Um tom estreito, parado e sem harmônicos apareceu num canal de voz, violão ou retorno. Se ele está crescendo, aja rápido: abaixe o envio para o retorno ou corte aquela frequência.</dd>
+          <dt><span class="sev-chip sev-atencao">Atenção</span> Zumbido elétrico (60 Hz)</dt>
+          <dd>Picos fixos em 60 Hz e múltiplos (120, 180 Hz), inclusive nas pausas. Vem da rede elétrica: cabo, laço de terra ou cabo de áudio junto de cabo de força. Procure a causa antes de equalizar.</dd>
           <dt><span class="sev-chip sev-atencao">Atenção</span> Picos perto do limite</dt>
           <dd>Ainda não distorceu, mas sobra pouca margem. Uma música mais forte (ou uma batida mais forte na bateria) pode clipar.</dd>
           <dt><span class="sev-chip sev-sugestao">Sugestão</span> Timbre</dt>
@@ -177,7 +177,7 @@
           <li><b>dBFS não é volume na igreja.</b> O ISA mede o nível digital do sinal. Para medir o volume na sala seria preciso um microfone de medição calibrado.</li>
           <li><b>Vazamento:</b> o microfone de voz também capta bateria e retorno, e isso aparece no espectro.</li>
           <li><b>Pré ou pós-fader:</b> com captura pré-fader, o ISA não sabe como está o equilíbrio da mixagem. Configure em <b>Ajustes</b>.</li>
-          <li><b>Copiloto limitado:</b> controla só ganho e fader. EQ e envios para retorno ainda não estão mapeados no protocolo da Axios.</li>
+          <li><b>Só recomenda:</b> o ISA nunca mexe na mesa. Quem decide e aplica cada ajuste é o operador.</li>
           <li><b>Sem chat com IA ainda:</b> as explicações vêm de regras fixas, listadas em <b>Ajustes → Critérios</b>. A IA entra na Etapa 6.</li>
           <li>O ISA <b>não substitui o seu ouvido</b>. Ele aponta onde prestar atenção.</li>
         </ul>

@@ -5,6 +5,14 @@ export function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
+/** Troca o conteúdo só se mudou (evita recriar botões, perder cliques e fechar <details>). */
+export function setHtml(el, html) {
+  if (el._html !== html) {
+    el._html = html;
+    el.innerHTML = html;
+  }
+}
+
 export const SEVERITY = {
   critico: { label: 'Crítico', order: 0 },
   atencao: { label: 'Atenção', order: 1 },

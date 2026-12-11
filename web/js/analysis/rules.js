@@ -6,7 +6,8 @@
 //
 // Formato de um achado:
 //   { severity: 'critico' | 'atencao' | 'sugestao',
-//     title, evidence: string[], action, note? }
+//     title, evidence: string[], action, note?, fix?, why? }
+// fix = correção sugerida na mesa (ver fixes.js); why = por que acontece.
 //
 // onDelayMs / offDelayMs: histerese. A condição precisa persistir para o alerta
 // aparecer e precisa sumir por um tempo para ele ser encerrado. Isso evita
@@ -18,9 +19,10 @@
 //     avaliadas por evaluateToneRule().
 
 import { CONFIG } from '../config.js';
-import { fmtDb, fmtSignedDb, fmtHz, fmtNum } from '../dsp/units.js';
+import { fmtDb, fmtSignedDb, fmtHz, fmtEqHz, fmtNum } from '../dsp/units.js';
 import { sumSince, countSince, maxSince, relativeBands } from './channel-state.js';
 import { getProfile, rangeText, PROFILES } from './profiles.js';
+import { toneFix, feedbackFix } from './fixes.js';
 
 export const CHANNEL_RULES = [
   {
@@ -116,10 +118,47 @@ export const CHANNEL_RULES = [
         ],
         action: `Abaixe o envio deste canal para o retorno ou PA mais próximo, ou corte 3 a 6 dB em ~${fmtHz(s.freq)} com filtro estreito (Q alto) no EQ do canal ou da saída.`,
         note: 'Detector automático: uma nota muito longa e pura pode enganá-lo. Confirme no ouvido.',
+        fix: feedbackFix(s.freq, growing),
+      };
+    },
+  },
+  {
+    id: 'zumbido',
+    label: 'Zumbido elétrico (60 Hz)',
+    onDelayMs: 1000,
+    offDelayMs: 5000,
+    appliesTo: (cfg) => getProfile(cfg.type).hum,
+    evaluate(st, ctx) {
+      const { windowSec: w, minRatio, minProminenceDb } = CONFIG.hum;
+      const frames = st.humLog.length;
+      // Janela precisa estar (quase) cheia: no mínimo 80% das análises de 5 s.
+      if (frames < ((w * 1000) / CONFIG.analysisIntervalMs) * 0.8) return null;
+      const ratio = sumSince(st.humLog, ctx.t - w, 1) / frames;
+      if (ratio < minRatio) return null;
+      const strong = (st.humLast ?? []).filter((r) => r.prominence >= minProminenceDb);
+      if (!strong.length) return null;
+      return {
+        severity: 'atencao',
+        title: 'Zumbido elétrico (60 Hz da rede)',
+        evidence: [
+          `Picos fixos em ${strong.map((r) => `${r.freq} Hz (+${fmtNum(r.prominence, 0)} dB)`).join(', ')} acima da vizinhança`,
+          `Presente em ${Math.round(ratio * 100)}% das análises dos últimos ${w} s, inclusive nas pausas`,
+          'Múltiplos exatos de 60 Hz, inclusive ímpares: não se comporta como nota cantada ou tocada',
+        ],
+        action:
+          'Procure a causa antes de equalizar: cabo com defeito, instrumento ligado em tomada diferente da mesa (laço de terra) ou cabo de áudio junto de cabo de força. Em instrumentos, uma DI com "ground lift" costuma resolver.',
+        fix: { kind: 'hum', freqs: strong.map((r) => r.freq) },
       };
     },
   },
 ];
+
+/** O canal está com zumbido de 60 Hz agora? (mesmo critério da regra) */
+export function humPresent(st) {
+  const frames = st.humLog?.length ?? 0;
+  if (frames < ((CONFIG.hum.windowSec * 1000) / CONFIG.analysisIntervalMs) * 0.8) return false;
+  return sumSince(st.humLog, -Infinity, 1) / frames >= CONFIG.hum.minRatio;
+}
 
 /** Histerese das regras de timbre (iguais para todos os perfis). */
 export const TONE_TIMING = { onDelayMs: CONFIG.bands.onDelayMs, offDelayMs: CONFIG.bands.offDelayMs };
@@ -131,6 +170,31 @@ export function describeToneRule(rule, profile) {
   const dir = rule.cmp === 'above' ? 'acima de' : 'abaixo de';
   const extra = rule.requiresType ? ` Só quando há um canal de ${PROFILES[rule.requiresType].label.toLowerCase()}.` : '';
   return `${b.name} (${rangeText(b.range)}) ${dir} ${fmtSignedDb(rule.db, 0)} em relação a ${r.name.toLowerCase()} (${rangeText(r.range)}).${extra}`;
+}
+
+/** Janela em que uma microfonia recente ainda "contamina" a média de timbre (≈ 3 × tau). */
+const FEEDBACK_MEMORY_SEC = 10;
+
+/**
+ * Avisos de medição contaminada: zumbido ou microfonia somam energia ao
+ * espectro médio e podem gerar uma correção de timbre que não é de timbre.
+ */
+function toneNote(st, band, fix) {
+  const fb = st.lastFeedback;
+  if (
+    fix?.kind === 'cut' &&
+    fix.measured &&
+    fb &&
+    st.lastT - fb.t <= FEEDBACK_MEMORY_SEC &&
+    Math.abs(Math.log2(fix.freq / fb.freq)) <= 1 / 3
+  ) {
+    return `Houve suspeita de microfonia em ~${fmtEqHz(fb.freq)} neste canal. Esse excesso pode ser a própria microfonia: resolva-a primeiro e veja se este aviso some.`;
+  }
+  // Zumbido soma energia em 60–240 Hz e infla a medição dessas regiões.
+  if (band.range[0] < 250 && humPresent(st)) {
+    return 'Há zumbido de 60 Hz neste canal e ele altera a medição do grave. Resolva o zumbido primeiro.';
+  }
+  return null;
 }
 
 /**
@@ -147,11 +211,22 @@ export function evaluateToneRule(rule, profile, st, ctx) {
 
   const b = profile.bands[rule.band];
   const r = profile.bands[profile.ref];
+  const fix = toneFix(rule, profile, st, v);
+  const where =
+    fix?.kind === 'cut'
+      ? fix.measured && !fix.broad
+        ? [`Ponto mais forte da região: ~${fmtEqHz(fix.freq)} (largura ≈ Q ${fmtNum(fix.q, 1)})`]
+        : ['O excesso está espalhado pela região (sem um ponto único)']
+      : [];
   return {
     severity: rule.severity,
     title: rule.title,
+    fix,
+    why: rule.why,
+    note: toneNote(st, b, fix),
     evidence: [
       `${b.name} (${rangeText(b.range)}): ${fmtSignedDb(v)} em relação a ${r.name.toLowerCase()} (${rangeText(r.range)})`,
+      ...where,
       'Nível médio de cada região, média de 3 s',
       `Limiar heurístico (${rule.cmp === 'above' ? 'acima de' : 'abaixo de'} ${fmtSignedDb(rule.db, 0)}), ainda não calibrado nesta igreja`,
       ...(rule.requiresType ? [`Há um canal de ${PROFILES[rule.requiresType].label.toLowerCase()} configurado`] : []),

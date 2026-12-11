@@ -3,41 +3,28 @@
 // (analysis/rules.js): cada anotação mostra a medição que a gerou.
 //
 // O painel é redesenhado a cada segundo ("há X s", evidência ao vivo). Para
-// não destruir os botões do copiloto no meio de um clique, cada anotação é
+// não recriar tudo (e perder seleção de texto ou cliques), cada anotação é
 // criada uma vez e só as PARTES que mudaram são trocadas.
 
-import { escapeHtml, SEVERITY, timeAgo } from './dom.js';
+import { escapeHtml, SEVERITY, timeAgo, setHtml } from './dom.js';
 import { typeColor, chNum } from './channel-types.js';
-
-/** Troca o conteúdo só se mudou (evita recriar botões e perder cliques). */
-function setHtml(el, html) {
-  if (el._html !== html) {
-    el._html = html;
-    el.innerHTML = html;
-  }
-}
+import { fixLabel, fixSource } from '../analysis/fixes.js';
+import { explainAlert } from '../analysis/explain.js';
 
 export class AssistantView {
-  #notes = new Map(); // id do alerta → {el, top, title, ev, act, cop}
+  #notes = new Map(); // id do alerta → {el, top, title, ev, act, fix, more}
 
   /**
    * @param {HTMLElement} root
-   * @param {{onSelect:(ch:number)=>void, copilotHtml?:(alert)=>string, onCopilot?:(el:HTMLElement)=>void}} opts
+   * @param {{onSelect:(ch:number)=>void}} opts
    */
-  constructor(root, { onSelect, copilotHtml, onCopilot }) {
+  constructor(root, { onSelect }) {
     this.root = root;
-    this.copilotHtml = copilotHtml ?? (() => '');
     this.summary = document.createElement('div');
     this.list = document.createElement('div');
     root.replaceChildren(this.summary, this.list);
     root.addEventListener('click', (e) => {
-      const cop = e.target.closest('[data-cop]');
-      if (cop) {
-        e.stopPropagation();
-        if (!cop.disabled) onCopilot?.(cop);
-        return;
-      }
-      if (e.target.closest('a, button')) return;
+      if (e.target.closest('a, button, details')) return; // "Entender e resolver" não troca de canal
       const note = e.target.closest('[data-ch]');
       if (note && note.dataset.ch !== '') onSelect(Number(note.dataset.ch));
     });
@@ -46,7 +33,8 @@ export class AssistantView {
   /**
    * @param {{running:boolean, alerts:object[], configs:object[], states:object[]}} data
    */
-  render({ running, alerts, configs, states }) {
+  render({ running, alerts, configs, states, settings }) {
+    this.settings = settings;
     if (!running) {
       setHtml(
         this.summary,
@@ -114,15 +102,18 @@ export class AssistantView {
         <div><dt>Medição</dt><dd class="n-ev"></dd></div>
         <div><dt>Ajuste sugerido</dt><dd class="n-act"></dd></div>
       </dl>
-      <div class="n-cop"></div>`;
+      <p class="fix-line"></p>
+      <details class="n-more"><summary>Entender e resolver</summary><div class="n-explain"></div></details>`;
     const n = {
       el,
       top: el.querySelector('.note-top'),
       title: el.querySelector('h3'),
       ev: el.querySelector('.n-ev'),
       act: el.querySelector('.n-act'),
-      cop: el.querySelector('.n-cop'),
+      fix: el.querySelector('.fix-line'),
+      more: el.querySelector('.n-explain'),
     };
+    el.querySelector('details').addEventListener('toggle', () => this.#fillMore(n));
     this.#notes.set(id, n);
     return n;
   }
@@ -139,6 +130,22 @@ export class AssistantView {
     setHtml(n.title, escapeHtml(a.title));
     setHtml(n.ev, `<ul class="evidence">${a.evidence.map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul>`);
     setHtml(n.act, `${escapeHtml(a.action)}${a.note ? `<p class="caveat">${escapeHtml(a.note)}</p>` : ''}`);
-    setHtml(n.cop, this.copilotHtml(a));
+    // Correção concreta (frequência, quantidade, Q) e de onde ela veio.
+    setHtml(n.fix, a.fix ? `<span class="fix-tag">Na mesa</span><span>${escapeHtml(fixLabel(a.fix))}</span><em>${escapeHtml(fixSource(a.fix))}</em>` : '');
+    n.alert = a;
+    n.chName = isGlobal ? 'Mixagem geral' : cfg?.name;
+    this.#fillMore(n);
+  }
+
+  /** "Entender e resolver": só é montado quando está aberto (economiza processamento). */
+  #fillMore(n) {
+    if (!n.more.parentElement.open || !n.alert) return;
+    const x = explainAlert(n.alert, { channelName: n.chName, settings: this.settings });
+    setHtml(
+      n.more,
+      `${x.why ? `<h4>Por que acontece</h4><p>${escapeHtml(x.why)}</p>` : ''}
+      ${x.ear ? `<h4>Como confirmar no ouvido</h4><p>${escapeHtml(x.ear)}</p>` : ''}
+      ${x.steps.length ? `<h4>Passo a passo na mesa</h4><ol>${x.steps.map((st) => `<li>${st}</li>`).join('')}</ol>` : ''}`,
+    );
   }
 }

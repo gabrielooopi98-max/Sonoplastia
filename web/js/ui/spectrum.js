@@ -72,6 +72,9 @@ export class SpectrumView {
       g.stroke();
       g.fillText(String(db).replace('-', '−'), 6, y + 3);
     }
+    // Em telas estreitas, rótulos que encostariam no anterior são pulados
+    // (a linha da grade continua lá).
+    let lastRight = -Infinity;
     for (const f of FREQ_GRID) {
       const x = Math.round(this.#x(f)) + 0.5;
       g.beginPath();
@@ -79,7 +82,11 @@ export class SpectrumView {
       g.lineTo(x, bottom);
       g.stroke();
       const label = f >= 1000 ? `${f / 1000}k` : String(f);
-      g.fillText(label, x - g.measureText(label).width / 2, this.h - 8);
+      const lw = g.measureText(label).width;
+      const lx = x - lw / 2;
+      if (lx < lastRight + 6 || lx + lw > this.w) continue;
+      g.fillText(label, lx, this.h - 8);
+      lastRight = lx + lw;
     }
 
     // Regiões analisadas para este tipo de fonte (as mesmas das regras):
@@ -99,7 +106,10 @@ export class SpectrumView {
         g.stroke();
       }
       g.setLineDash([]);
-      const label = name.toUpperCase();
+      // Nome da região; se não couber, abrevia ("MÉDIO-GRAVE" → "M-GRAVE"); se nem assim, omite.
+      const full = name.toUpperCase();
+      const label = [full, full.replace('MÉDIO-', 'M-')].find((l) => g.measureText(l).width <= x1 - x0 - 4);
+      if (!label) continue;
       g.fillStyle = '#5d646d';
       g.fillText(label, (x0 + x1) / 2 - g.measureText(label).width / 2, top - 9);
     }
@@ -112,8 +122,9 @@ export class SpectrumView {
    * @param {string} emptyMessage texto exibido quando não há dados
    * @param {string} color cor do traço (a mesma do tipo do canal)
    * @param {{name:string, range:[number,number]}[]} bands regiões do perfil
+   * @param {{freq:number, label:string}[]} markers correções sugeridas (EQ, filtros, zumbido)
    */
-  draw(db, binHz, suspects, emptyMessage, color = '#cfd5dc', bands = []) {
+  draw(db, binHz, suspects, emptyMessage, color = '#cfd5dc', bands = [], markers = []) {
     this.#drawGrid(bands);
     const g = this.g;
 
@@ -162,6 +173,27 @@ export class SpectrumView {
     g.fillStyle = color;
     g.fill();
     g.globalAlpha = 1;
+
+    // Correções sugeridas: linha tracejada âmbar com o rótulo embaixo.
+    g.font = '600 10.5px Bahnschrift, "Segoe UI", sans-serif';
+    markers.forEach((m, i) => {
+      const x = Math.round(this.#x(m.freq)) + 0.5;
+      g.strokeStyle = '#f0b429';
+      g.lineWidth = 1;
+      g.setLineDash([4, 3]);
+      g.beginPath();
+      g.moveTo(x, PAD.t);
+      g.lineTo(x, bottom);
+      g.stroke();
+      g.setLineDash([]);
+      const tw = g.measureText(m.label).width;
+      const lx = Math.max(PAD.l + 2, Math.min(this.w - PAD.r - tw - 10, x - (tw + 10) / 2));
+      const ly = bottom - 20 - (i % 3) * 19;
+      g.fillStyle = '#2a2108';
+      g.fillRect(lx, ly, tw + 10, 16);
+      g.fillStyle = '#f0b429';
+      g.fillText(m.label, lx + 5, ly + 12);
+    });
 
     // Frequências suspeitas de microfonia
     for (const sp of suspects) {
