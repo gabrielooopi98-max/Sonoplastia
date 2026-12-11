@@ -38,7 +38,7 @@ export const SYMPTOMS = [
       'Peça para a pessoa chegar mais perto do microfone: dá para usar menos ganho.',
       'No ensaio, anote as frequências que mais apitam (Histórico → Resumo) e deixe cortes fixos nelas.',
     ],
-    blind: 'O ISA só vê microfonia nos canais de voz, violão e retorno que chegam pela USB.',
+    blind: 'O ISA só vê microfonia nos canais de voz, violão e retorno que chegam pela entrada de áudio. O cabo de rede não leva som.',
   },
   {
     id: 'distorcao',
@@ -59,7 +59,7 @@ export const SYMPTOMS = [
       'Recupere o volume no fader.',
       'Se o ISA não mostra clipping mas o som distorce no PA, o problema está depois da mesa: confira o master e os amplificadores.',
     ],
-    blind: 'O ISA mede a entrada da mesa (USB), não a saída para o PA nem os amplificadores.',
+    blind: 'O ISA mede só o som que chega à entrada de áudio dele, não a saída para o PA nem os amplificadores.',
   },
   {
     id: 'voz-embolada',
@@ -202,7 +202,7 @@ export const SYMPTOMS = [
       'Aponte cada microfone para a sua peça e para longe das outras.',
       'Se a mesa tiver gate, use no bumbo e nos tons para cortar o vazamento entre batidas.',
     ],
-    blind: 'O ISA só analisa as peças que chegam pela USB e foram marcadas com o tipo certo.',
+    blind: 'O ISA só analisa as peças que chegam pela entrada de áudio e foram marcadas com o tipo certo.',
   },
   {
     id: 'retorno',
@@ -221,9 +221,9 @@ export const SYMPTOMS = [
       'Menos é mais: mande para cada retorno só o que a pessoa precisa.',
       'Aponte a caixa para a altura do ouvido.',
       byCap(c.geq, 'Use o EQ gráfico da saída do retorno para cortar as frequências que apitam.', 'Corte as frequências que apitam no EQ dos canais enviados ao retorno.'),
-      'Para o ISA medir o retorno, mande a saída do retorno para um canal USB e marque esse canal como "Retorno".',
+      'Para o ISA medir o retorno, ligue a saída do retorno numa entrada de áudio do computador e marque esse canal como "Retorno".',
     ],
-    blind: 'O ISA só vê o retorno se a saída dele for enviada para a USB.',
+    blind: 'O ISA só vê o retorno se a saída dele chegar a uma entrada de áudio do computador.',
   },
   {
     id: 'playback',

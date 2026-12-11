@@ -4,7 +4,7 @@
 //   - Conferir a leitura: o operador compara com o AX Control, grupo a grupo;
 //   - Revisão dos ajustes: sugestões a partir do que foi lido (só valores conferidos);
 //   - Canais da mesa: os 32 canais, com detalhes do canal escolhido;
-//   - Canais analisados pelo áudio: qual canal da mesa chega em cada entrada USB;
+//   - Canais analisados pelo áudio: qual canal da mesa chega em cada entrada de áudio;
 //   - Diagnóstico: o que aconteceu na conexão (para descobrir problemas).
 
 import { escapeHtml, setHtml, fmtClock, SEVERITY } from './dom.js';
@@ -15,6 +15,7 @@ import { PHASE, ipKind, parseAddress } from '../mixer/axios32/connection.js';
 import { VERIFY_GROUPS } from '../mixer/axios32/source.js';
 import { INPUTS } from '../mixer/axios32/map.js';
 import { fmtFader } from '../analysis/mixer-context.js';
+import { MesaStrips } from './mesa-strips.js';
 
 const EQ_TYPE = { peak: 'Pico', 'low-shelf': 'Grave (shelf)', 'high-shelf': 'Agudo (shelf)' };
 export const LED_BY_PHASE = {
@@ -93,11 +94,15 @@ export class MesaView {
       <section class="settings-block" data-role="review" hidden></section>
       <section class="settings-block" data-role="channels" hidden>
         <h3>Canais da mesa</h3>
+        <div class="mesa-console" data-role="console"></div>
         <p class="muted" data-role="stale"></p>
         <div data-role="detail-top"></div>
-        <div class="table-wrap mesa-table-wrap"><table class="mesa-table"><thead><tr>
-          <th>CH</th><th>Nome</th><th>Mute</th><th>Ganho</th><th>Fader</th><th>+48 V</th><th>HPF</th><th>EQ</th><th>Comp.</th><th>Gate</th>
-        </tr></thead><tbody data-role="rows"></tbody></table></div>
+        <details class="mesa-tablebox">
+          <summary>Tabela dos 32 canais</summary>
+          <div class="table-wrap mesa-table-wrap"><table class="mesa-table"><thead><tr>
+            <th>CH</th><th>Nome</th><th>Mute</th><th>Ganho</th><th>Fader</th><th>+48 V</th><th>HPF</th><th>EQ</th><th>Comp.</th><th>Gate</th>
+          </tr></thead><tbody data-role="rows"></tbody></table></div>
+        </details>
       </section>
       <section class="settings-block" data-role="links"></section>
       <section class="settings-block">
@@ -111,6 +116,13 @@ export class MesaView {
     this.el = { ip: $('ip'), connect: $('connect'), disconnect: $('disconnect'), led: $('led'), title: $('title'), detail: $('detail'), auto: $('auto'), verify: $('verify'), review: $('review'), channels: $('channels'), stale: $('stale'), detailTop: $('detail-top'), rows: $('rows'), links: $('links'), diag: $('diag'), diagBox: $('diag-box') };
     this.el.ip.value = p.address ?? '';
     this.el.auto.checked = !!p.auto;
+    // Fileira de faixas: clicar numa faixa escolhe o canal (os ajustes dele aparecem embaixo).
+    this.console = new MesaStrips($('console'), {
+      onSelect: (ch) => {
+        this.sel = ch;
+        this.update();
+      },
+    });
 
     $('form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -278,10 +290,15 @@ export class MesaView {
         <td data-label="Gate">${cell('dinamica', gate)}</td></tr>`);
     }
     setHtml(this.el.rows, rows.join(''));
+    this.console.render({ conn: this.conn, checks, sel: this.sel });
     this.el.channels.classList.toggle('stale', !ready);
+    // Ainda lendo (primeira leitura ou reconexão) não é o mesmo que "sem conexão".
+    const reading = [PHASE.CONNECTING, PHASE.IDENTIFYING, PHASE.LOADING].includes(this.conn.status.phase);
     this.el.stale.textContent = ready
-      ? 'Clique num canal para ver todos os ajustes dele. Valores em dB; × = grupo marcado como "não confere".'
-      : `Sem conexão agora: valores da última leitura (às ${fmtClock(this.conn.lastRx)}). Eles não entram nas recomendações.`;
+      ? 'Clique numa faixa para ver todos os ajustes do canal. Valores em dB; × = grupo marcado como "não confere".'
+      : reading
+        ? 'Lendo os canais da mesa… Os valores só entram nas recomendações quando a leitura terminar.'
+        : `Sem conexão agora: valores da última leitura (às ${fmtClock(this.conn.lastRx)}). Eles não entram nas recomendações.`;
     setHtml(this.el.detailTop, this.#verifyIsOpen() && ready ? '' : this.#detail(this.sel, false));
   }
 
@@ -328,11 +345,11 @@ export class MesaView {
             const opts = [`<option value="">Não ligado</option>`]
               .concat(Array.from({ length: INPUTS }, (_, ch) => `<option value="${ch}"${l.mesa === ch ? ' selected' : ''}>CH${chNum(ch)}${names[ch] ? ` · ${escapeHtml(names[ch])}` : ''}</option>`))
               .join('');
-            return `<label class="link-row"><span><b>USB ${l.index + 1}</b> ${escapeHtml(l.name)}</span><select class="select" name="usb-${l.index + 1}-canal-mesa" data-link="${l.index}">${opts}</select></label>`;
+            return `<label class="link-row"><span><b>Entrada ${l.index + 1}</b> ${escapeHtml(l.name)}</span><select class="select" name="entrada-${l.index + 1}-canal-mesa" data-link="${l.index}">${opts}</select></label>`;
           })
           .join('')}</div>`
-      : '<p class="muted">Inicie a análise de áudio no Monitor para ligar as entradas USB aos canais da mesa.</p>';
-    setHtml(this.el.links, `<h3>Canais analisados pelo áudio (USB)</h3><p class="muted">Diga qual canal da mesa chega em cada entrada de áudio do ISA. Assim as anotações do assistente mostram os ajustes desse canal na mesa (ganho, HPF, EQ). Depende do roteamento USB da mesa: confira no AX Control.</p>${body}`);
+      : '<p class="muted">Só se houver análise do som: com uma entrada de áudio ativa no Monitor, as entradas aparecem aqui para você ligar cada uma a um canal da mesa. Sem entrada de áudio, nada a fazer nesta parte.</p>';
+    setHtml(this.el.links, `<h3>Canais analisados pelo áudio</h3><p class="muted">O cabo de rede leva só os ajustes; o som chega por uma entrada de áudio do computador. Diga qual canal da mesa chega em cada entrada. Assim as anotações do assistente mostram os ajustes desse canal na mesa (ganho, HPF, EQ). Se a entrada recebe uma mistura (um auxiliar, o master ou um microfone na sala), deixe como "Não ligado".</p>${body}`);
   }
 
   // ---------- diagnóstico ----------

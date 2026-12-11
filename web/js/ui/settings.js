@@ -41,8 +41,8 @@ export class SettingsView {
       <div class="view-head"><div><h2>Ajustes</h2><p class="muted">Salvos neste computador.</p></div></div>
 
       <section class="settings-block">
-        <h3>Ponto de captura dos sinais USB</h3>
-        <p class="muted">Na mesa digital, o sinal enviado para a USB pode sair antes do EQ e do fader (pré) ou depois do fader (pós). Isso muda o que o ISA consegue concluir.</p>
+        <h3>Ponto de captura do áudio</h3>
+        <p class="muted">O som que chega à entrada de áudio do ISA pode sair da mesa antes do EQ e do fader (pré) ou depois do fader (pós). Uma saída auxiliar ou o master costuma ser pós-fader; a USB da mesa depende do roteamento. Isso muda o que o ISA consegue concluir. Só vale para a análise do som: os ajustes lidos pelo cabo de rede não dependem disto.</p>
         <div class="radio-group">
           <label><input type="radio" name="tap" value="pre"><span><b>Pré-fader</b>: mede o que entra no canal (ganho, clipping, timbre do microfone). Não avalia o equilíbrio entre canais.</span></label>
           <label><input type="radio" name="tap" value="pos"><span><b>Pós-fader</b>: também compara o volume do playback com o das vozes.</span></label>

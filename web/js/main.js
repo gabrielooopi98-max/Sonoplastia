@@ -206,6 +206,7 @@ app.mesaConn.subscribe((kind) => {
       mesaPhase = s.phase;
     }
     updateMesaDot();
+    updateEmptyState();
     refreshAlertsUI();
   } else if ((mesaSummary()?.text ?? '') !== mesaLine) {
     refreshAlertsUI(); // ex.: o número de sugestões da revisão mudou (sem análise rodando ninguém mais atualiza)
@@ -230,7 +231,7 @@ function mesaSummary() {
     const n = reviewMixer(app.mesa).length;
     return { led: 'live', text: `Mesa conectada${pending ? ' · leitura a conferir' : ''}${n ? ` · ${n} ${n === 1 ? 'sugestão' : 'sugestões'} na revisão` : ''}` };
   }
-  if (s.phase === PHASE.IDLE) return { led: 'off', text: 'Mesa desconectada (só o áudio da USB)' };
+  if (s.phase === PHASE.IDLE) return { led: 'off', text: 'Mesa desconectada: conecte pelo cabo de rede' };
   return { led: LED_BY_PHASE[s.phase], text: `Mesa: ${s.title}` };
 }
 
@@ -289,6 +290,19 @@ function updateButtons() {
   $('#btn-stop').hidden = !app.running;
   $('#btn-start').disabled = !app.hasDevices;
   $('#device-select').disabled = app.running || !app.hasDevices;
+  updateEmptyState();
+}
+
+/**
+ * Tela inicial: marca o que já está feito, só com o estado real.
+ * Mesa = leitura pronta pelo cabo de rede; áudio = o navegador liberou o acesso e listou entradas com nome.
+ */
+function updateEmptyState() {
+  const el = $('#empty-state');
+  const mesaOn = app.mesaConn.status.phase === PHASE.READY;
+  el.dataset.mesa = mesaOn ? 'on' : 'off';
+  el.dataset.audio = app.hasDevices ? 'on' : 'off';
+  el.dataset.stage = !mesaOn ? 'rede' : !app.hasDevices ? 'access' : 'start';
 }
 
 // ---------- dispositivos ----------
@@ -343,7 +357,7 @@ function describeError(err) {
     case 'NotAllowedError':
       return 'O acesso ao áudio foi negado. Clique no ícone de cadeado ao lado do endereço e permita o microfone.';
     case 'NotFoundError':
-      return 'Nenhuma entrada de áudio encontrada. Verifique o cabo USB da mesa.';
+      return 'Nenhuma entrada de áudio encontrada. Verifique o cabo do som (USB, interface de áudio ou microfone). O cabo de rede não leva som.';
     case 'NotReadableError':
       return 'O dispositivo está em uso por outro programa ou não respondeu. Feche outros apps de áudio e tente de novo.';
     case 'OverconstrainedError':
@@ -367,7 +381,7 @@ async function start() {
   try {
     const info = await app.engine.start(deviceId, {
       onReport: handleReport,
-      onEnded: () => stop('A fonte de áudio foi desconectada (cabo USB ou driver).', true),
+      onEnded: () => stop('A fonte de áudio foi desconectada (cabo ou driver da entrada de áudio).', true),
     });
     app.info = info;
     ensureConfigs(info.channels);
@@ -387,10 +401,11 @@ async function start() {
 
     const limited = info.channels < CONFIG.requestedChannels;
     $('#channels-info').innerHTML = limited
-      ? `${info.channels} de ${CONFIG.requestedChannels} canais <a href="#" data-goto="guide" title="O navegador costuma entregar só 2 canais da USB. Veja o Guia.">por quê?</a>`
+      ? `${info.channels} de ${CONFIG.requestedChannels} canais <a href="#" data-goto="guide" title="O navegador costuma entregar só 2 canais de uma entrada de áudio. Os ajustes dos 32 canais vêm pela rede, na tela Mesa.">por quê?</a>`
       : `${info.channels} canais`;
     setStatus('live', 'Análise ativa', info.label);
     showSourceMeta(info);
+    showView('monitor'); // o botão fica na barra de cima: leva aos medidores de qualquer tela
     history.addEvent(`Análise iniciada: ${info.label}, ${info.channels} canal(is), ${info.sampleRate} Hz`);
     applyWakeLock();
   } catch (err) {
@@ -624,6 +639,8 @@ if (tabs) {
 (async function autoConnectMesa() {
   updateMesaDot();
   const p = app.mesaPrefs;
+  // Quem usa a mesa pelo cabo de rede abre o ISA na tela Mesa: sem entrada de áudio, o Monitor fica vazio.
+  if (parseAddress(p.address)) showView('mesa');
   if (!p.auto || !parseAddress(p.address)) return;
   const perm = await localNetworkPermission();
   if (perm?.state === 'prompt') return;

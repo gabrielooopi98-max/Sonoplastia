@@ -21,6 +21,7 @@
   --warn: #f0b429;
   --crit: #f2484b;
   --tip: #56b4e0;
+  --focus: #7fa7e8; /* anel de foco do teclado (Tab) */
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-hw: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
   --r: 4px;
@@ -39,6 +40,16 @@ input[type="radio"], input[type="checkbox"] { accent-color: #d5dae0; }
 [hidden] { display: none !important; }
 h2, h3, h4 { margin: 0; font-weight: 600; }
 .muted { color: var(--text-2); }
+/* Links no meio do texto: discretos, sem o azul padrão do navegador. */
+a { color: var(--text-2); }
+a:hover { color: var(--text); }
+
+/* Foco do teclado: só aparece navegando com Tab (o mouse não acende o anel). */
+:where(button, select, input, summary, a):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* Resposta ao passar o mouse: curta, para não parecer lenta durante o culto. */
+.btn, .select, .input, .rail-item, .sym-card, .note, .strip, .as-mesa, .alert-counter {
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -111,6 +122,10 @@ h2, h3, h4 { margin: 0; font-weight: 600; }
   width: 2px;
   background: var(--text);
 }
+.rail-item:focus-visible { outline-offset: -2px; }
+/* Telas de trabalho em cima; Ajustes e Guia descem para o pé da barra, como nos programas de áudio. */
+.rail-item[data-view="settings"] { margin-top: auto; border-top: 1px solid var(--line-soft); }
+.rail-item[data-view="guide"] { margin-bottom: 6px; }
 
 /* ---------- Barra superior ---------- */
 .topbar {
@@ -135,13 +150,13 @@ h2, h3, h4 { margin: 0; font-weight: 600; }
 .meta span { font-size: 9.5px; color: var(--text-3); }
 .meta b { font: 500 14px var(--font-hw); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tb-controls { display: flex; align-items: center; gap: 8px; }
-/* Telas estreitas (netbook): números secundários saem; com a análise rodando, o seletor de entrada some
-   (a entrada em uso já aparece no status à esquerda). */
+/* Com a análise rodando, o seletor de entrada (travado) some: a entrada em uso já aparece no status à esquerda. */
+.transport:has(#btn-stop:not([hidden])) .select { display: none; }
+.transport:has(#btn-stop:not([hidden])) .btn { border-radius: var(--r); }
+/* Telas estreitas (netbook): números secundários saem. */
 @media (max-width: 1280px) {
   .topbar { gap: 12px; }
   .tb-meta { display: none; }
-  .transport:has(#btn-stop:not([hidden])) .select { display: none; }
-  .transport:has(#btn-stop:not([hidden])) .btn { border-radius: var(--r); }
 }
 .tb-right { display: flex; align-items: center; gap: 14px; }
 .alert-counter {
@@ -171,14 +186,17 @@ h2, h3, h4 { margin: 0; font-weight: 600; }
   border: 1px solid var(--line);
   border-radius: var(--r);
   background: var(--surface-2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035); /* aresta de cima, como tecla de equipamento */
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
 }
 .btn:hover:not(:disabled) { background: var(--surface-3); border-color: #33383f; }
+.btn:active:not(:disabled) { background: var(--surface); box-shadow: none; }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.btn.primary { background: #1e7a46; border-color: #25904f; color: #fff; }
+.btn.primary { background: #1e7a46; border-color: #25904f; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); }
 .btn.primary:hover:not(:disabled) { background: #22894f; }
+.btn.primary:active:not(:disabled) { background: #1b6e3f; box-shadow: none; }
 .btn.danger { background: transparent; border-color: rgba(242, 72, 75, 0.55); color: #ff6f72; }
 .btn.danger:hover:not(:disabled) { background: rgba(242, 72, 75, 0.1); }
 .btn.danger-ghost { background: transparent; color: #ff7b7e; }
@@ -191,7 +209,7 @@ h2, h3, h4 { margin: 0; font-weight: 600; }
   background: var(--surface-2);
 }
 .select:disabled { color: var(--text-3); }
-.select:focus-visible { outline: 1px solid #5a616b; outline-offset: 0; }
+.select:hover:not(:disabled) { border-color: #33383f; }
 /* Ícones dentro de botões (play/stop), no estilo de transporte de gravador */
 .ico { width: 11px; height: 11px; flex: none; fill: currentColor; }
 .ico.stop { fill: var(--crit); }
@@ -224,16 +242,20 @@ h2, h3, h4 { margin: 0; font-weight: 600; }
 /* ---------- Estado vazio ---------- */
 .empty-state {
   width: 100%;
-  max-width: 660px;
+  max-width: 720px;
   margin: auto;
-  padding: 26px 28px 28px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r);
 }
-.empty-head { display: flex; align-items: center; gap: 10px; }
-.empty-head h2 { font: 600 15px var(--font-hw); letter-spacing: 0.08em; text-transform: uppercase; }
-.empty-state p { margin: 10px 0 20px; color: var(--text-2); }
+.empty-head { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 22px; border-bottom: 1px solid var(--line-soft); }
+.empty-head h2 { font: 600 13px var(--font-hw); letter-spacing: 0.1em; text-transform: uppercase; }
+.empty-body { padding: 18px 22px 22px; }
+.empty-body > p { margin: 0 0 18px; max-width: 600px; color: var(--text-2); }
+.empty-foot { padding: 11px 22px; border-top: 1px solid var(--line-soft); font-size: 12.5px; color: var(--text-3); }
+.empty-foot b { color: var(--text-2); font-weight: 600; }
+.empty-foot a { margin-left: 4px; color: var(--text-2); white-space: nowrap; }
+.empty-foot a:hover { color: var(--text); }
 .steps {
   list-style: none;
   margin: 0; padding: 0;
@@ -242,9 +264,26 @@ h2, h3, h4 { margin: 0; font-weight: 600; }
   background: var(--line-soft);
   border: 1px solid var(--line-soft);
 }
-.steps li { display: flex; flex-direction: column; gap: 8px; padding: 14px; background: var(--surface-2); color: var(--text-2); font-size: 13px; }
+.steps li { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 16px; background: var(--surface-2); color: var(--text-2); font-size: 13px; }
 .steps b { font: 600 12px var(--font-hw); letter-spacing: 0.1em; color: var(--text-3); }
 .steps em { font-style: normal; color: var(--text); }
+.steps a { color: var(--text); }
+/* Passo atual (o próximo a fazer): marcado em cima, como a faixa selecionada de uma mesa. */
+.empty-state[data-stage="rede"] [data-step="rede"],
+.empty-state[data-stage="access"] [data-step="access"],
+.empty-state[data-stage="start"] [data-step="start"] { color: var(--text); box-shadow: inset 0 2px 0 var(--text-2); }
+.empty-state[data-stage="rede"] [data-step="rede"] b,
+.empty-state[data-stage="access"] [data-step="access"] b,
+.empty-state[data-stage="start"] [data-step="start"] b { color: var(--text); }
+/* Passo concluído: só com o estado real (mesa lida pela rede; navegador com entradas de áudio listadas). */
+.step-done { display: none; align-items: center; gap: 6px; margin-top: auto; font: 600 10px var(--font-hw); font-style: normal; letter-spacing: 0.08em; text-transform: uppercase; color: var(--live); }
+.step-done::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.empty-state[data-mesa="on"] [data-step="rede"] .step-done,
+.empty-state[data-audio="on"] [data-step="access"] .step-done { display: inline-flex; }
+.empty-state[data-mesa="on"] [data-step="rede"] span,
+.empty-state[data-audio="on"] [data-step="access"] span { color: var(--text-3); }
+.empty-state[data-mesa="on"] [data-step="rede"] :is(em, a),
+.empty-state[data-audio="on"] [data-step="access"] :is(em, a) { color: var(--text-2); }
 
 /* ---------- Monitor ---------- */
 .monitor-grid { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(220px, 1fr); gap: 12px; }
@@ -302,8 +341,16 @@ h2, h3, h4 { margin: 0; font-weight: 600; }
   font-size: 11.5px;
   color: var(--text-2);
 }
-.meter-box { margin: 0 6px; padding: 4px 0; display: flex; justify-content: center; background: var(--well); border-radius: 2px; }
-.meter { display: block; }
+/* A caixa define a altura do medidor; o canvas (strips.js) se ajusta a ela.
+   --meter-h: muitos canais, faixas em cima do espectro (mesma regra para telas baixas e celular). */
+.strip { --meter-h: 156px; }
+@media (min-height: 860px) { .strip { --meter-h: 216px; } }
+@media (max-height: 679px), (max-width: 600px) { .strip { --meter-h: 106px; } }
+.meter-box { position: relative; flex: none; height: calc(var(--meter-h) + 8px); margin: 0 6px; background: var(--well); border-radius: 2px; }
+.meter { position: absolute; top: 4px; left: 0; right: 0; margin: 0 auto; display: block; }
+/* Poucos canais (faixas ao lado do espectro): a faixa ocupa a coluna toda e o medidor cresce, como numa mesa. */
+.monitor-grid.few .strips { flex: 1 1 auto; min-height: 0; }
+.monitor-grid.few .meter-box { flex: 1 1 auto; height: auto; min-height: 114px; }
 .strip.silent .meter { opacity: 0.6; }
 .clip-led {
   margin: 0 6px;
@@ -413,16 +460,17 @@ ul.evidence { margin: 0; padding: 0; list-style: none; color: var(--text-2); fon
 .sev-chip.sev-atencao { color: var(--warn); }
 
 /* ---------- Telas secundárias ---------- */
+/* Telas secundárias numa coluna de largura fixa: linhas de texto curtas, fáceis de ler. */
+.view:not(.monitor-view) { width: 100%; max-width: 1120px; }
 .view-head {
   display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;
-  padding: 4px 2px 14px;
-  border-bottom: 1px solid var(--line);
+  padding: 2px 2px 4px;
 }
 .view-head h2 { font: 600 19px var(--font-hw); letter-spacing: 0.02em; }
 .view-head p { margin: 4px 0 0; font-size: 13px; }
 .actions { display: flex; gap: 8px; }
 
-.table-wrap { margin-top: 16px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.table-wrap { margin-top: 12px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line-soft); }
 th { position: sticky; top: 0; background: var(--surface-2); font-size: 10px; color: var(--text-3); }
@@ -433,11 +481,39 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .empty-row { padding: 28px; text-align: center; color: var(--text-3); }
 .live-tag { color: var(--crit); font: 600 10.5px var(--font-hw); letter-spacing: 0.08em; text-transform: uppercase; }
 
-.settings-block, .guide-block { max-width: 920px; padding: 20px 2px; border-bottom: 1px solid var(--line-soft); }
-.settings-block h3, .guide-block h3 { margin-bottom: 8px; font-size: 11.5px; color: var(--text-2); }
+/* Cada seção é um painel com cabeçalho, como os do Monitor. */
+.settings-block, .guide-block {
+  margin-top: 12px;
+  padding: 0 18px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.settings-block:not(:has(> h3)) { padding-top: 14px; }
+.settings-block > h3, .guide-block > h3 {
+  display: flex; align-items: center;
+  min-height: 40px;
+  margin: 0 -18px 14px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-2);
+}
 .settings-block p, .guide-block p { margin: 4px 0 10px; }
-.settings-block .table-wrap { margin-top: 12px; }
-.radio-group { display: flex; flex-direction: column; gap: 9px; margin-top: 4px; }
+.settings-block > p:last-child, .guide-block > p:last-child { margin-bottom: 0; }
+/* Tabela no fim do painel: encosta nas bordas, como a lista de uma janela de software. */
+.settings-block > .table-wrap:last-child { margin: 14px -18px -16px; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0 0 var(--r) var(--r); }
+/* Primeira e última coluna alinhadas com o texto do painel (no celular a tabela vira cartões). */
+@media (min-width: 601px) {
+  .settings-block > .table-wrap:last-child :is(th, td):first-child { padding-left: 18px; }
+  .settings-block > .table-wrap:last-child :is(th, td):last-child { padding-right: 18px; }
+}
+.radio-group { display: flex; flex-direction: column; gap: 6px; max-width: 760px; margin-top: 12px; }
+.radio-group label { padding: 9px 12px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--surface-2); color: var(--text-2); }
+.radio-group label:hover { border-color: var(--line); }
+.radio-group label:has(input:checked) { border-color: #4a5058; color: var(--text); }
+.radio-group b { color: var(--text); }
 .radio-group label, .check { display: flex; gap: 10px; align-items: baseline; cursor: pointer; }
 .criteria-table td:first-child { font-weight: 600; }
 .criteria-table tr.group-start td { border-top: 1px solid var(--line); }
@@ -446,10 +522,27 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .kind.measured { color: var(--live); }
 .kind.heuristic { color: var(--warn); }
 
+/* Guia: índice lateral fixo só quando sobra largura (monitor e notebook); no netbook e no celular, só o texto. */
+.guide-toc { display: none; }
+.guide-block { scroll-margin-top: 12px; }
+@media (min-width: 1280px) and (min-height: 621px) {
+  .guide-layout { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .guide-toc {
+    position: sticky; top: 12px;
+    display: flex; flex-direction: column;
+    margin-top: 12px; padding: 6px 0;
+    border-left: 1px solid var(--line);
+  }
+  .guide-toc span { padding: 2px 14px 8px; font: 600 10px var(--font-hw); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+  .guide-toc a { padding: 5px 14px; margin-left: -1px; border-left: 1px solid transparent; font-size: 12.5px; color: var(--text-2); text-decoration: none; }
+  .guide-toc a:hover { color: var(--text); border-left-color: var(--text-2); }
+}
 .guide-block ol, .guide-block ul { margin: 6px 0; padding-left: 22px; }
 .guide-block li { margin: 5px 0; }
 .callout { padding: 10px 14px; border-left: 3px solid var(--tip); background: var(--surface-2); color: var(--text-2); }
+.glossary { margin: 0; }
 .glossary dt { margin-top: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.glossary dt:first-child { margin-top: 0; }
 .glossary dd { margin: 4px 0 0; color: var(--text-2); }
 
 .settings-block code { font-size: 12px; color: var(--text-2); }
@@ -518,11 +611,12 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hint a { color: var(--text-2); }
 
 /* ---------- Resumo do Histórico ---------- */
-.report { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
-.report-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.report-head h3 { margin-right: auto; font: 600 11.5px var(--font-hw); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.report { margin-top: 12px; padding: 0 18px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.report-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 48px; margin: 0 -18px; padding: 7px 10px 7px 18px; border-bottom: 1px solid var(--line-soft); }
+.report-head h3 { margin-right: auto; font: 600 11px var(--font-hw); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.report-head .btn, .report-head .select { height: 30px; }
 .report-body > p { margin: 12px 0 0; }
-.kpis { display: flex; gap: 0; margin: 12px 0 4px; border: 1px solid var(--line-soft); border-radius: 3px; width: fit-content; }
+.kpis { display: flex; gap: 0; margin: 14px 0 4px; border: 1px solid var(--line-soft); border-radius: 3px; width: fit-content; }
 .kpis div { display: flex; flex-direction: column; padding: 7px 16px; border-right: 1px solid var(--line-soft); }
 .kpis div:last-child { border-right: 0; }
 .kpis b { font: 500 22px/1.1 var(--font-hw); font-variant-numeric: tabular-nums; }
@@ -539,7 +633,7 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* ---------- Minha mesa ---------- */
 .mixer-caps { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-.cap-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; max-width: 640px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+.cap-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; max-width: 760px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
 .cap-row .select { width: 130px; }
 
 /* ---------- Mesa pela rede (só leitura) ---------- */
@@ -563,7 +657,7 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
   background: var(--surface-2);
   font: 500 14px var(--font-hw); font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
 }
-.input:focus-visible { outline: 1px solid #5a616b; outline-offset: 0; }
+.input:hover:not(:disabled) { border-color: #33383f; }
 .input:disabled { color: var(--text-3); }
 .conn-status { display: flex; gap: 10px; align-items: baseline; margin: 12px 0 10px; }
 .conn-status .led { transform: translateY(1px); }
@@ -581,7 +675,7 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
   font: 12px/1.5 Consolas, "Cascadia Mono", monospace; color: var(--text-2); white-space: pre-wrap;
 }
 .verify-pick { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; }
-.verify-groups { max-width: 920px; margin: 12px 0 10px; border-top: 1px solid var(--line-soft); }
+.verify-groups { margin: 12px 0 10px; border-top: 1px solid var(--line-soft); }
 .verify-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 9px 0; border-bottom: 1px solid var(--line-soft); }
 .verify-what { flex: 1 1 280px; display: flex; flex-direction: column; gap: 1px; }
 .verify-what span { font-size: 12px; color: var(--text-3); }
@@ -590,14 +684,13 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .vs-confere { color: var(--live); }
 .vs-nao-confere { color: var(--crit); }
 .verify-btns { display: flex; gap: 6px; }
-.ch-detail { max-width: 920px; margin: 10px 0 4px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.ch-detail { margin: 10px 0 4px; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: var(--r); }
 .ch-detail h4 { margin-bottom: 8px; font: 600 13px var(--font-hw); letter-spacing: 0.04em; }
 .ch-detail .hint { margin-top: 8px; }
 .kv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 18px; margin: 0; }
 .kv-grid div { min-width: 0; }
 .kv-grid dt { font: 600 9.5px var(--font-hw); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
 .kv-grid dd { margin: 2px 0 0; font: 500 13px/1.45 var(--font-hw); font-variant-numeric: tabular-nums; }
-.mesa-table-wrap { max-width: 920px; }
 .mesa-table { font-size: 12.5px; }
 .mesa-table th, .mesa-table td { padding: 6px 8px; white-space: nowrap; }
 .mesa-table td { font-family: var(--font-hw); font-variant-numeric: tabular-nums; }
@@ -609,11 +702,82 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mute-tag { font: 600 10px var(--font-hw); letter-spacing: 0.08em; color: var(--crit); }
 .val-off { color: var(--text-3); }
 .val-bad { color: var(--crit); }
-.stale .mesa-table-wrap, .stale .ch-detail { opacity: 0.55; }
-.review-list { max-width: 920px; margin-top: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.stale .mesa-table-wrap, .stale .ch-detail, .stale .mc-row { opacity: 0.55; }
+
+/* Fileira de canais da mesa (mesa-strips.js): só o que foi lido pela rede, sem medidor de nível. */
+.mesa-console { margin-bottom: 12px; }
+.mc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 10px; }
+.mc-banks { display: flex; }
+.mc-banks:empty { display: none; }
+.mc-banks button {
+  position: relative;
+  height: 28px; padding: 0 12px; margin-left: -1px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2);
+  font: 600 11.5px var(--font-hw); letter-spacing: 0.04em; font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.mc-banks button:first-child { margin-left: 0; border-radius: var(--r) 0 0 var(--r); }
+.mc-banks button:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.mc-banks button:hover { color: var(--text); }
+.mc-banks button.on { z-index: 1; background: var(--surface-3); border-color: #4a5058; color: var(--text); }
+.mc-note { font-size: 12px; color: var(--text-3); }
+.mc-row {
+  --n: 16;
+  display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px;
+  padding: 6px;
+  background: var(--well); border: 1px solid var(--line-soft); border-radius: var(--r);
+}
+.mc-strip {
+  display: flex; flex-direction: column; gap: 5px;
+  min-width: 0; padding: 0 0 7px;
+  background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 3px;
+  color: var(--text); text-align: center; cursor: pointer; overflow: hidden;
+}
+.mc-strip:hover { border-color: #2f343b; }
+.mc-strip.sel { border-color: #8c939c; }
+.mc-strip:focus-visible { outline-offset: -2px; }
+.mc-scribble {
+  --ch: #8a929c;
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 4px 3px 5px;
+  border-top: 3px solid var(--ch);
+  background: color-mix(in srgb, var(--ch) 13%, #111316);
+}
+.mc-scribble b { font: 600 10.5px var(--font-hw); letter-spacing: 0.04em; color: var(--ch); }
+.mc-name { font: 600 11px var(--font-hw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-name.none { color: var(--text-3); }
+.mc-mute {
+  display: grid; place-items: center; height: 17px; margin: 0 4px;
+  border: 1px solid #2a1a1c; border-radius: 2px; background: #1a1113;
+  font: 700 9px var(--font-hw); letter-spacing: 0.1em; color: #5c2e32;
+}
+.mc-mute.on { background: var(--crit); border-color: var(--crit); color: #fff; }
+.mc-flags { display: flex; flex-direction: column; gap: 1px; margin: 0 4px; }
+.mc-flags i { border-radius: 2px; font: 600 9px/14px var(--font-hw); font-style: normal; letter-spacing: 0.06em; color: #3d424a; }
+.mc-flags i.on { background: var(--surface-3); color: var(--text); }
+.mc-flags i.nc { color: rgba(242, 72, 75, 0.6); text-decoration: line-through; }
+/* Fader: trilho, marcas da escala (+10, 0, −10, −20, −40, −∞) e a tampa na posição lida. */
+.mc-fader { position: relative; height: 116px; margin: 2px 0; }
+.mc-track { position: absolute; left: 50%; top: 7px; bottom: 7px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #07080a; box-shadow: 0 0 0 1px #1f2328; }
+.mc-tick { position: absolute; left: 50%; bottom: calc(var(--pos) * (100% - 14px) + 7px); width: 6px; height: 1px; margin-left: 5px; background: #30353c; }
+.mc-tick.zero { width: 9px; background: #5d646d; }
+.mc-cap {
+  position: absolute; left: 50%; bottom: calc(var(--pos) * (100% - 14px));
+  width: 22px; height: 14px; margin-left: -11px;
+  border-radius: 2px; background: #b9bfc6; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.mc-cap::after { content: ""; position: absolute; left: 3px; right: 3px; top: 6px; height: 2px; background: #2a2e34; }
+.mc-strip.muted .mc-cap { background: #6b7179; }
+.mc-db { font: 500 12px var(--font-hw); font-variant-numeric: tabular-nums; }
+.mc-gain { font: 500 10.5px var(--font-hw); font-variant-numeric: tabular-nums; color: var(--text-2); }
+.mc-strip.muted .mc-db, .mc-strip.muted .mc-name { color: var(--text-3); }
+.mesa-tablebox { margin-top: 12px; }
+.mesa-tablebox summary { width: fit-content; cursor: pointer; font: 600 10.5px var(--font-hw); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.mesa-tablebox summary:hover { color: var(--text); }
+.review-list { margin-top: 8px; border: 1px solid var(--line-soft); border-radius: var(--r); overflow: hidden; }
 .review-list .note:last-child { border-bottom: 0; }
 .review-act { margin: 8px 0 0; font-size: 13px; }
-.link-rows { display: flex; flex-direction: column; gap: 4px; max-width: 640px; margin-top: 10px; }
+.link-rows { display: flex; flex-direction: column; gap: 4px; max-width: 760px; margin-top: 10px; }
 .link-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
 .link-row b { margin-right: 6px; font: 600 11px var(--font-hw); letter-spacing: 0.06em; color: var(--text-2); }
 .link-row .select { width: 230px; }
@@ -660,7 +824,11 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .ctr { padding-top: 6px; padding-bottom: 6px; }
   .ctr b { font-size: 20px; }
   .as-state { padding-top: 9px; padding-bottom: 9px; }
-  .empty-state p { margin: 8px 0 14px; }
+  .empty-head { height: 38px; }
+  .empty-body { padding: 12px 18px 14px; }
+  .empty-body > p { margin-bottom: 12px; }
+  .steps li { padding: 10px 12px 12px; }
+  .empty-foot { padding: 8px 18px; }
 }
 /* Muito baixas (~480 px úteis): faixas e espectro lado a lado; o rodapé do assistente sai (o texto está no Guia). */
 @media (max-height: 560px) {
@@ -690,6 +858,7 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
   }
   .rail-brand { display: none; }
   .rail-item { flex: 1; justify-content: center; padding: 6px 0; font-size: 10.5px; }
+  .rail-item[data-view="settings"], .rail-item[data-view="guide"] { margin: 0; border-top: 0; }
   .rail-item.active::before { left: 30%; right: 30%; top: 0; bottom: auto; width: auto; height: 2px; }
   .topbar { position: sticky; top: 0; z-index: 15; flex-wrap: wrap; padding: 8px 12px; gap: 8px 12px; }
   .tb-status { flex: 1 1 200px; }
@@ -698,6 +867,8 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .monitor-grid, .monitor-grid.few { grid-template-rows: auto; gap: 10px; }
   .monitor-grid .rta { height: clamp(260px, 52vh, 480px); }
   .console, .monitor-grid.few .console { max-width: none; overflow: visible; }
+  /* Página rolando: a coluna não tem altura própria, então o medidor volta à altura fixa. */
+  .monitor-grid.few .meter-box { flex: none; height: calc(var(--meter-h) + 8px); min-height: 0; }
   .assistant { border-left: 0; border-top: 1px solid var(--line); scroll-margin-top: 120px; /* não fica sob a barra do topo */ }
   .as-body { overflow: visible; }
   .as-foot { display: block; }

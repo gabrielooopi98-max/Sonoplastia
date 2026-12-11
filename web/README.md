@@ -40,6 +40,7 @@ Testes automáticos do processamento de sinal e das regras: `npm test`
 | Histórico + exportação CSV/JSON | ✅ |
 | Leitura da Axios 32 pela rede: nomes, mute, ganho, fader, HPF, EQ, compressor, gate | ✅ só leitura; testada com mesa simulada; ⚠️ conferir com o AX Control na primeira conexão (tela Mesa) |
 | Revisão dos ajustes lidos (HPF desligado na voz, reforço grande de EQ, ganho/fader nos extremos) | ✅ só com valores conferidos |
+| Fileira dos 32 canais na tela Mesa (nome, mute, +48 V, HPF, EQ, comp., gate, posição do fader, ganho) em bancos de 8/16 | ✅ só o que foi lido pela rede; sem medidor de nível |
 | Medidores da mesa pela rede | ❌ IDs dos medidores da Axios 32 não confirmados |
 | 32 canais simultâneos | ❌ o navegador costuma entregar só 2 (Etapa 4: app desktop) |
 | Chat com IA | ❌ Etapa 6 |

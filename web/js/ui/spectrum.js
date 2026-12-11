@@ -89,6 +89,14 @@ export class SpectrumView {
       lastRight = lx + lw;
     }
 
+    // Moldura da área de medição e unidades dos eixos (no canto, fora das escalas).
+    g.strokeStyle = '#22262b';
+    g.strokeRect(PAD.l + 0.5, top + 0.5, this.w - PAD.l - PAD.r - 1, bottom - top - 1);
+    g.fillStyle = '#454b53';
+    g.font = CAPS_FONT;
+    g.fillText('dB', 6, top - 9);
+    g.fillText('Hz', 6, this.h - 8);
+
     // Regiões analisadas para este tipo de fonte (as mesmas das regras):
     // faixa levemente destacada, bordas tracejadas e nome no topo.
     g.font = CAPS_FONT;

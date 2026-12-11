@@ -86,12 +86,12 @@ export class DiagnoseView {
   #liveHtml(sym) {
     const { running, configs, channels } = this.last;
     if (!running) {
-      return '<p class="muted">A análise está parada. Inicie a análise no Monitor para o ISA conferir este problema nos canais.</p>';
+      return '<p class="muted">A análise do som está parada. Ela precisa de uma entrada de áudio no computador (o cabo de rede leva só os ajustes da mesa, não o som). Veja <a href="#" data-goto="guide">Guia → Analisar o som</a>.</p>';
     }
     if (!sym.rules.length) return '<p class="muted">O ISA não mede este problema diretamente.</p>';
     const m = this.#matches(sym);
     if (!m.length) {
-      return `<p class="sym-ok">Nos ${channels} canal(is) que chegam pela USB, o ISA não está medindo este problema agora.</p>`;
+      return `<p class="sym-ok">Nos ${channels} canal(is) que chegam pela entrada de áudio, o ISA não está medindo este problema agora.</p>`;
     }
     return `<ul class="sym-alerts">${m
       .map((a) => {

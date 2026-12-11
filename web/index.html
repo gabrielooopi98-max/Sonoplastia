@@ -81,14 +81,20 @@
   <main class="content">
 
     <section id="view-monitor" class="view monitor-view">
+      <!-- Estado real, marcado pelo main.js (updateEmptyState):
+           data-stage = próximo passo ("rede", "access" ou "start");
+           data-mesa="on" = mesa lida pelo cabo de rede; data-audio="on" = o navegador liberou o áudio e listou entradas. -->
       <div id="empty-state" class="empty-state">
-        <div class="empty-head"><span class="led off"></span><h2>Sem fonte de áudio</h2></div>
-        <p>O ISA analisa apenas áudio real. Enquanto nenhuma entrada estiver ativa, não há medidores, gráficos nem recomendações.</p>
-        <ol class="steps">
-          <li><b>01</b><span>Conecte a mesa ao computador pelo cabo USB.</span></li>
-          <li><b>02</b><span>Clique em <em>Permitir acesso ao áudio</em> e escolha a entrada.</span></li>
-          <li><b>03</b><span>Clique em <em>Iniciar análise</em> e dê nome e tipo a cada canal.</span></li>
-        </ol>
+        <header class="empty-head"><span class="led off"></span><h2>Sem fonte de áudio</h2></header>
+        <div class="empty-body">
+          <p>O Monitor analisa o som que chega a uma entrada de áudio do computador. O cabo de rede leva só os <b>ajustes</b> da mesa, que aparecem na tela Mesa. Sem som real, não há medidores, gráficos nem recomendações de som.</p>
+          <ol class="steps">
+            <li data-step="rede"><b>01</b><span>Ligue a mesa pelo cabo de rede e conecte na tela <a href="#" data-goto="mesa">Mesa</a>.</span><i class="step-done">Mesa conectada</i></li>
+            <li data-step="access"><b>02</b><span>Ligue o som numa entrada de áudio do computador e clique em <em>Permitir acesso ao áudio</em>.</span><i class="step-done">Acesso liberado</i></li>
+            <li data-step="start"><b>03</b><span>Clique em <em>Iniciar análise</em> e dê nome e tipo a cada canal.</span></li>
+          </ol>
+        </div>
+        <footer class="empty-foot">Sem entrada de áudio, o ISA continua lendo a mesa e revisando os ajustes. <a href="#" data-goto="guide">Como levar o som ao computador</a></footer>
       </div>
 
       <div id="monitor-grid" class="monitor-grid" hidden>
@@ -118,42 +124,58 @@
     <section id="view-guide" class="view guide" hidden>
       <div class="view-head"><div><h2>Guia</h2><p class="muted">Como usar e o que o ISA consegue (e não consegue) dizer.</p></div></div>
 
-      <article class="guide-block">
-        <h3>Ligar a Duonn Axios 32</h3>
-        <ol>
-          <li>Conecte o cabo USB da mesa ao computador.</li>
-          <li>No Windows, abra <b>Configurações → Sistema → Som → Entrada</b> e veja se a mesa aparece na lista.</li>
-          <li>Abra o ISA pelo <b>iniciar.bat</b>, clique em <b>Permitir acesso ao áudio</b>, escolha a mesa e clique em <b>Iniciar análise</b>.</li>
-          <li>Dê um nome e um tipo a cada canal nas faixas (ex.: "Pastor" → <b>Voz</b>, "Bumbo" → <b>Bumbo</b>). O tipo define quais análises são feitas.</li>
-        </ol>
-        <p class="callout">Ainda não confirmamos no seu computador qual driver a Axios usa no Windows, quantos canais ela entrega pela USB e se o sinal da USB sai antes ou depois do EQ e do fader. Anote o que aparecer na primeira vez.</p>
-      </article>
-
-      <article class="guide-block">
-        <h3>Conectar o ISA à mesa pela rede (junto com o AX Control)</h3>
-        <p>Além do áudio pela USB, o ISA pode <b>ler</b> os ajustes da Axios 32 pela rede: nomes, mute, ganho, fader, HPF, EQ, compressor e gate dos 32 canais. Ele entra como mais um aparelho conectado à mesa, ao lado do AX Control, e <b>nunca envia mudança</b>.</p>
+      <div class="guide-layout">
+      <!-- Índice: só aparece em telas largas (CSS). Os links rolam até a seção, sem trocar de tela. -->
+      <nav class="guide-toc" aria-label="Seções do guia">
+        <span>Neste guia</span>
+        <a href="#g-rede">Ligar pelo cabo de rede</a>
+        <a href="#g-audio">Analisar o som</a>
+        <a href="#g-canais">Quantos canais?</a>
+        <a href="#g-instrumentos">Instrumentos e bateria</a>
+        <a href="#g-solucao">Do alerta à solução</a>
+        <a href="#g-alertas">O que os alertas significam</a>
+        <a href="#g-limites">Limites desta versão</a>
+      </nav>
+      <div class="guide-main">
+      <article class="guide-block" id="g-rede">
+        <h3>Ligar a Duonn Axios 32 pelo cabo de rede (junto com o AX Control)</h3>
+        <p>Pelo cabo de rede, o ISA <b>lê</b> os ajustes da Axios 32: nomes, mute, ganho, fader, +48 V, HPF, EQ, compressor e gate dos 32 canais. Ele entra como mais um aparelho conectado à mesa, ao lado do AX Control, e <b>nunca envia mudança</b>.</p>
+        <p>O cabo de rede leva <b>só os ajustes, não o som</b>. Para os medidores, o espectro e a detecção de microfonia, veja <a href="#g-audio">Analisar o som</a>.</p>
         <ol>
           <li>A mesa e o computador precisam estar na mesma rede (o mesmo roteador ou cabo que o AX Control usa).</li>
           <li>Veja o IP da mesa na tela de rede da própria mesa (só olhe, não altere nada) ou na lista de aparelhos conectados do roteador. Exemplo: <b>192.168.0.50</b>.</li>
           <li>No ISA, abra <b>Mesa</b>, digite o IP e clique em <b>Conectar</b>. Na primeira vez o navegador pergunta se o site pode acessar dispositivos da rede local: clique em <b>Permitir</b>.</li>
           <li>Uma vez só, de preferência fora do culto: em <b>Conferir a leitura</b>, compare com o AX Control e marque o que confere. Só o que confere passa a mudar as recomendações.</li>
-          <li>Em <b>Canais analisados pelo áudio</b>, diga qual canal da mesa chega em cada entrada USB. As anotações desse canal passam a mostrar o ganho, o HPF e o EQ dele.</li>
+          <li>Se também houver análise do som: em <b>Canais analisados pelo áudio</b>, diga qual canal da mesa chega em cada entrada de áudio. As anotações desse canal passam a mostrar o ganho, o HPF e o EQ dele.</li>
         </ol>
         <p>Com <b>Conectar sozinho</b> marcado, nos próximos cultos basta ligar o computador, abrir o AX Control e abrir o ISA. Pode deixar o ISA atrás do AX Control: a leitura continua com a janela escondida.</p>
         <p>Se o AX Control ficar lento ou cair com o ISA conectado, clique em <b>Desconectar</b> na tela Mesa e copie o <b>Diagnóstico da conexão</b> para investigar.</p>
         <p class="callout">O navegador bloqueia conexão sem segurança com endereços que não são da rede local, como <b>172.14.x.x</b> (o Wi-Fi da própria mesa). Prefira a mesa ligada ao roteador pelo cabo de rede. Se precisar usar esse Wi-Fi: clique no ícone ao lado do endereço do site → <b>Configurações do site</b> → <b>Conteúdo não seguro</b> → <b>Permitir</b> e recarregue a página. Isso só vale para este site.</p>
       </article>
 
-      <article class="guide-block">
-        <h3>Por que aparecem só 2 canais?</h3>
-        <p>O navegador costuma entregar apenas os 2 primeiros canais de uma interface multicanal. Nesse caso, eles correspondem às entradas <b>USB 1 e 2</b>.</p>
-        <p>Dica: no roteamento USB da mesa, mande para essas duas saídas os sinais que você mais quer acompanhar, por exemplo a voz principal e o retorno do pregador.</p>
-        <p>A captura dos 32 canais ao mesmo tempo é tarefa do aplicativo desktop (Etapa 4 do projeto), que acessa o driver diretamente.</p>
+      <article class="guide-block" id="g-audio">
+        <h3>Analisar o som (opcional: precisa de uma entrada de áudio)</h3>
+        <p>Medidores, espectro, microfonia, zumbido, distorção e timbre dependem de <b>ouvir o som</b>, e o cabo de rede não leva som. Sem uma entrada de áudio, o Monitor fica em "Sem fonte de áudio" e o ISA continua lendo a mesa e revisando os ajustes.</p>
+        <p>Formas de levar o som ao computador, da mais completa para a mais simples:</p>
+        <ol>
+          <li><b>Cabo USB da mesa</b>, além do cabo de rede, se a sua Axios 32 tiver áudio pela USB (veja no painel de trás). Cada entrada é um canal da mesa.</li>
+          <li><b>Uma saída da mesa</b> (um auxiliar ou o master) ligada a uma interface de áudio USB ou à entrada de linha do computador. O ISA analisa essa mistura, não cada canal.</li>
+          <li><b>Um microfone no computador</b>, ouvindo a igreja. É o som da sala misturado: ajuda a perceber microfonia, mas não diz de qual canal ela vem.</li>
+        </ol>
+        <p>Depois: no Windows, confira em <b>Configurações → Sistema → Som → Entrada</b> se a entrada aparece. No ISA, clique em <b>Permitir acesso ao áudio</b>, escolha a entrada, clique em <b>Iniciar análise</b> e dê nome e tipo a cada canal nas faixas (ex.: "Pastor" → <b>Voz</b>). O tipo define quais análises são feitas.</p>
+        <p class="callout">Ainda não confirmamos se a Axios 32 envia áudio pela USB, quantos canais o Windows recebe e se esse sinal sai antes ou depois do EQ e do fader. Anote o que aparecer na primeira vez.</p>
       </article>
 
-      <article class="guide-block">
+      <article class="guide-block" id="g-canais">
+        <h3>Quantos canais de áudio aparecem?</h3>
+        <p>Depende da entrada. Uma saída da mesa ou um microfone dão 1 ou 2 canais. Numa interface com muitos canais (como a USB de uma mesa), o navegador costuma entregar só os <b>2 primeiros</b>.</p>
+        <p>Dica: mande para essas duas entradas os sinais que você mais quer acompanhar, por exemplo a voz principal e o retorno do pregador.</p>
+        <p>A tabela da tela Mesa mostra os ajustes dos 32 canais em qualquer caso, porque eles vêm pelo cabo de rede. A captura do <b>som</b> dos 32 canais ao mesmo tempo é tarefa do aplicativo desktop (Etapa 4 do projeto).</p>
+      </article>
+
+      <article class="guide-block" id="g-instrumentos">
         <h3>Instrumentos e bateria</h3>
-        <p>Pela USB, a mesa envia <b>só o áudio</b> de cada canal: "canal 1, canal 2, canal 3…". Ela não diz ao ISA o que está ligado em cada um. Por isso, na primeira vez, você informa o tipo de cada canal (fica salvo neste computador):</p>
+        <p>A entrada de áudio traz <b>só o som</b> de cada canal: "canal 1, canal 2…". Ela não diz ao ISA o que está ligado em cada um. Por isso, na primeira vez, você informa o tipo de cada canal (fica salvo neste computador):</p>
         <ul>
           <li>Escolha o tipo no seletor da faixa: <b>Voz</b>, <b>Violão</b>, <b>Guitarra</b>, <b>Baixo</b>, <b>Teclado</b>, <b>Bumbo</b>, <b>Caixa</b>, <b>Chimbal</b>, <b>Playback</b> ou <b>Retorno</b>.</li>
           <li>Ou só digite o nome: "Bumbo", "Kick", "Violão Pedro", "Baixo", "Teclado"… o tipo é escolhido sozinho.</li>
@@ -163,7 +185,7 @@
         <p class="callout">Na bateria, cada microfone também capta as peças vizinhas (o microfone da caixa ouve o bumbo e o chimbal). O ISA aponta isso quando o vazamento é grande, sugerindo o filtro passa-altas certo para cada peça.</p>
       </article>
 
-      <article class="guide-block">
+      <article class="guide-block" id="g-solucao">
         <h3>Do alerta à solução</h3>
         <ol>
           <li><b>Na mesa</b>: cada anotação traz a correção concreta. Num excesso de timbre, a frequência e o Q são <b>medidos</b> no espectro do canal (o ponto mais forte da região e a largura dele). A mesma marca aparece em âmbar no espectro.</li>
@@ -174,7 +196,7 @@
         <p class="callout">Configure <b>Ajustes → Minha mesa</b>: dizendo se a sua Axios tem filtro passa-altas, EQ paramétrico nos canais e EQ gráfico nas saídas, o passo a passo deixa de mostrar alternativas.</p>
       </article>
 
-      <article class="guide-block">
+      <article class="guide-block" id="g-alertas">
         <h3>O que os alertas significam</h3>
         <dl class="glossary">
           <dt><span class="sev-chip sev-critico">Crítico</span> Clipping</dt>
@@ -192,18 +214,20 @@
         </dl>
       </article>
 
-      <article class="guide-block">
+      <article class="guide-block" id="g-limites">
         <h3>Limites desta versão</h3>
         <ul>
           <li><b>dBFS não é volume na igreja.</b> O ISA mede o nível digital do sinal. Para medir o volume na sala seria preciso um microfone de medição calibrado.</li>
           <li><b>Vazamento:</b> o microfone de voz também capta bateria e retorno, e isso aparece no espectro.</li>
           <li><b>Pré ou pós-fader:</b> com captura pré-fader, o ISA não sabe como está o equilíbrio da mixagem. Configure em <b>Ajustes</b>.</li>
           <li><b>Só recomenda:</b> o ISA nunca mexe na mesa. A conexão pela rede só lê; quem decide e aplica cada ajuste é o operador.</li>
-          <li><b>Medidores da mesa pela rede:</b> ainda não. Os níveis e o espectro vêm só do áudio da USB.</li>
+          <li><b>Medidores da mesa pela rede:</b> ainda não. Os níveis e o espectro vêm só da entrada de áudio.</li>
           <li><b>Sem chat com IA ainda:</b> as explicações vêm de regras fixas, listadas em <b>Ajustes → Critérios</b>. A IA entra na Etapa 6.</li>
           <li>O ISA <b>não substitui o seu ouvido</b>. Ele aponta onde prestar atenção.</li>
         </ul>
       </article>
+      </div>
+      </div>
     </section>
   </main>
 
